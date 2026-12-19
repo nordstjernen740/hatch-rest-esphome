@@ -240,6 +240,7 @@ for (const kind of ['ring', 'sched']) {
   assert.deepEqual([again.steps[0].timing.event, again.steps[1].timing.event], ['bedtime', 'lights_out']);
   EDITOR.typed('e-evname', '', again);
   ask = EDITOR.press('e-save', null, again, x).ask;
+  assert.equal(ask.plan.step_events, true);
   assert.ok(!('event' in ask.plan.timing) && ask.plan.extra[0].timing.event === 'lights_out');
 }
 

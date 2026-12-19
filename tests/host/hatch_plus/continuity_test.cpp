@@ -111,6 +111,37 @@ static void fresh(uint32_t at) { preferences = Preferences{}; clock_ms = at; for
 
 int main() {
   setvbuf(stdout, nullptr, _IONBF, 0);
+  // A manual play of the same favorite as a schedule must stay manual after a restart.
+  for (bool scheduled : {false, true}) {
+    fresh(15000);
+    RoutinePlan plan{};
+    plan.extra_count = 1;
+    plan.first.end = StepEnd::TIMER; plan.first.seconds = 120; plan.first.tap = StepTap::NEXT;
+    auto &second = plan.extra[0];
+    second.light_on = 1; second.rgbw[3] = 255; second.brightness = 80;
+    assert(set_step_event(plan, 1, "lights_out"));
+    std::vector<RoutineStepEvent> events;
+    Trigger<RoutineStepEvent> trigger;
+    trigger.callbacks.push_back([&](RoutineStepEvent e) { events.push_back(e); });
+    {
+      Rig r; schedule(r, 30, &plan);
+      r.controller.add_step_trigger(&trigger);
+      r.run(7000);
+      if (scheduled) r.tick(2, 6, 0, 100);
+      else assert(r.controller.play(r.controller.schedule_store().entries[0].slot));
+      r.run(30000);
+      assert(r.player.playing && valid_resume(note) && events.size() == 1 && events.front().schedule == scheduled);
+    }
+    {
+      Rig r;
+      r.controller.add_step_trigger(&trigger);
+      r.run(12000);
+      assert(r.controller.routine_step() == 0 && events.size() == 1);
+      r.run(110000);
+      assert(events.size() == 2 && events.back().step == 2 && events.back().event == "lights_out");
+      assert(events.back().schedule == scheduled);
+    }
+  }
   {  // The two kinds of moment, at this uptime and across the clock's wrap.
     Since since; Deadline deadline;
     const uint32_t now = millis();

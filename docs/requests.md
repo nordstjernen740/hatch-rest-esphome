@@ -145,7 +145,7 @@ stays on until something else starts or turns it off. The lists leave `plan` out
 | `seconds` | always | with `end` 1, 1 to 86400; otherwise 0 |
 | `tap` | optional, default 0 | what a tap on the top does during the step: 0 the next favorite, 1 the next step, 2 snooze, 3 nothing. With `snooze_minutes` set the Hatch makes every 0 a 2 |
 | `fade_seconds` | optional, default 1 | 0 to 600: how long the light takes to change into this step |
-| `event` | optional | the name of the `esphome.hatch_routine_step` event the step sends to Home Assistant as it begins: up to 32 bytes on one line. Left out or `""`: the event has no name. A save without it takes the step's name away ([routine step events](rest-plus-2-esphome.md#routine-step-events)) |
+| `event` | optional | the name of the `esphome.hatch_routine_step` event the step sends to Home Assistant as it begins: up to 32 bytes on one line. An explicit `""` clears a name. Editors that send the full list of names set `plan.step_events` to `true`, allowing omissions to clear names. An older editor that would drop a name gets HTTP 409 and leaves the routine intact ([routine step events](rest-plus-2-esphome.md#routine-step-events)) |
 
 ### A schedule
 

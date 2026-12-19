@@ -57,6 +57,7 @@ bool HatchPlus::start_favorite_(int index, bool noted) {
 #else
   if (preset) return false;
 #endif
+  step_run_scheduled_ = applying_schedule_;
   begin_favorite_(index);
   if (!preset && load_routine(f, runner_.plan_buffer())) {
     select_(index);
@@ -123,7 +124,7 @@ void HatchPlus::send_step_event_(RoutineStepEvent event, int slot) {
   if (!valid_index(slot) || step_triggers_.empty()) return;
   event.routine = store_.favorites[slot].name;
   // How this run began, not what else uses its favourite: a schedule can play a touch-ring item too.
-  event.schedule = !started_by_hand_;
+  event.schedule = step_run_scheduled_;
   ESP_LOGI(TAG, "Step %d of %d of %s began (event \"%s\")", event.step, event.steps, favorite_label_for_(slot).c_str(),
            event.event.c_str());
   for (auto *trigger : step_triggers_) trigger->trigger(event);

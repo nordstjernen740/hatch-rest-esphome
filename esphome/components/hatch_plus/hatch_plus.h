@@ -516,6 +516,8 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   std::function<int(uint64_t)> local_minute_at_;
   // What is on was last started by a person (a favourite, a sound), not by a schedule; not known after a restart.
   bool started_by_hand_{false};
+  // Event metadata survives resume independently of the scheduler's protection for recent manual input.
+  bool step_run_scheduled_{false};
   uint64_t wall_ms_() const;
   void correct_restart_gap_();
   bool gap_pending_{false};

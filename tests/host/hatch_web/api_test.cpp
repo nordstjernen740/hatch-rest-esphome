@@ -327,9 +327,18 @@ int main() {
     assert(r.ok(std::string(R"({"op":"ring_save","name":"Nap",)") + STEP +
                 R"(,"plan":{"timing":{"end":0,"seconds":0,"event":"nap"},"child_lock":false,"extra":[]}})"));
     assert(std::string(r.get("/api/items")["ring"][1]["plan"]["timing"]["event"] | "?") == "nap");
-    // Saved again without it (an editor that turned it off): gone.
-    assert(r.ok(std::string(R"({"op":"ring_save","i":1,"name":"Nap",)") + STEP +
-                R"(,"plan":{"timing":{"end":0,"seconds":0},"child_lock":false,"extra":[]}})"));
+    // An older card cannot silently erase an event, even if it omits the plan altogether.
+    const std::string edit = std::string(R"({"op":"ring_save","i":1,"name":"Nap",)") + STEP;
+    assert(r.refused(edit + "}", 409));
+    assert(r.refused(edit + R"(,"plan":{"timing":{"end":0,"seconds":0},"child_lock":false,"extra":[]}})", 409));
+    assert(std::string(r.get("/api/items")["ring"][1]["plan"]["timing"]["event"] | "?") == "nap");
+    assert(r.ok(edit + R"(,"plan":{"step_events":true,"timing":{"end":0,"seconds":0},"child_lock":false,"extra":[]}})"));
+    const std::string when = R"("name":"Lights","h":6,"m":0,"days":62,"minutes":60,)";
+    assert(r.ok(std::string(R"({"op":"sched_save",)") + when + STEP + plan));
+    const std::string change = std::string(R"({"op":"sched_save","i":0,)") + when + STEP;
+    assert(r.refused(change + "}", 409));
+    assert(std::string(r.get("/api/items")["scheds"][0]["plan"]["timing"]["event"] | "?") == "bedtime");
+    assert(r.ok(change + R"(,"plan":{"timing":{"end":0,"seconds":0,"event":""},"child_lock":false,"extra":[]}})"));
     assert(r.get("/api/items")["ring"][1]["plan"].isNull());
     for (const char *bad : {R"(7)", R"(true)", R"("two
 lines")", R"("a name that is far too long for a step's event")"})
