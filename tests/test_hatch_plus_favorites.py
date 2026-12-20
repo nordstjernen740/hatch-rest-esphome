@@ -237,6 +237,22 @@ def test_resume_after_a_restart_and_clock_feedback(tmp_path):
     subprocess.run([str(exe)], check=True)
 
 
+def test_a_power_cut_goes_back_to_what_was_on_when_switched_on(tmp_path):
+    """With "Resume After Power Cut" on, the copy in flash brings back the light and the card sound after a power cut
+    (same delay, nothing touched, two tries); written only when something that matters changes; an off clears it;
+    switched off, a power cut brings back nothing, as before."""
+    compiler = shutil.which("c++")
+    assert compiler, "a host C++ compiler is required"
+    host = ROOT / "tests/host/hatch_plus"
+    component = ROOT / "esphome/components/hatch_plus"
+    exe = tmp_path / "power_cut_test"
+    subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DUSE_HATCH_PLUS_PRESETS",
+                    "-I", str(host), "-I", str(component),
+                    str(host / "power_cut_test.cpp"), *sorted(str(source) for source in component.glob("*.cpp")),
+                    "-o", str(exe)], check=True)
+    assert "power cut ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+
+
 def test_a_spoken_line_over_a_card_sound_gives_the_sound_back(tmp_path):
     """A line spoken for a button over a sound from the card: the line is heard, then the sound goes on from where it
     was at the volume and repeat it had; a restart inside the line still goes back to the sound; whoever turns
