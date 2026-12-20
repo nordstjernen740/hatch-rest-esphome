@@ -21,6 +21,12 @@ void HatchPlus::resume_loop_() {
     // had got to. ESPHome has just put the light back where it was heading, which is all the way up.
     if (!early_hold_tried_) {
       early_hold_tried_ = true;
+      // After a power cut the memory holds nothing: the copy in flash says what was on (see PowerCutCopy).
+      if (power_lost_ && power_cut_on_() && !valid_resume(*resume_) && valid_resume(power_cut_copy_)) {
+        *resume_ = power_cut_copy_;
+        power_cut_taken_ = true;
+        ESP_LOGI(TAG, "What was on before the power cut is taken from flash");
+      }
       if (!touched_ && scheduler_.schedule_note() != nullptr && valid_resume(*resume_) && resume_tries_() < 2)
         scheduler_.hold_slow_light(*resume_, *scheduler_.schedule_note());
     }
@@ -54,6 +60,8 @@ void HatchPlus::resume_loop_() {
     // Counted before anything starts: if this is what makes the Hatch restart, the third start leaves it be.
     resume_->attempts = resume_attempts_;
     resume_->check = resume_check(*resume_);
+    // A power cut the next time leaves the memory empty again: the try is counted where the copy is, at once.
+    if (power_cut_taken_) write_power_cut_copy_(*resume_, true);
     resume_applied_ = true;
     apply_resume_(record);
     scheduler_.restore_run(record.slot);
@@ -129,6 +137,11 @@ void HatchPlus::carry_in_() {
       else scheduler_.run_note()->magic = 0;
     }
   }
+  // The copy for a power cut (see PowerCutCopy): read, never erased here. What it holds is also what the next
+  // write is measured against.
+  power_cut_preference_ = global_preferences->make_preference<ResumeRecord>(POWER_CUT_STORAGE_KEY);
+  std::memset(&power_cut_copy_, 0, sizeof(power_cut_copy_));
+  if (!power_cut_preference_.load(&power_cut_copy_)) std::memset(&power_cut_copy_, 0, sizeof(power_cut_copy_));
   // Read and erased whether or not this build goes back to anything: one left lying would be taken, weeks old, by
   // a later build that does.
   carry_preference_ = global_preferences->make_preference<ResumeCarry>(CARRY_STORAGE_KEY);
@@ -203,6 +216,7 @@ void HatchPlus::note_resume_() {
   r.magic = r.light_on || r.playing ? RESUME_MAGIC : 0;
   r.check = resume_check(r);
   *resume_ = r;
+  keep_power_cut_copy_(r);
   if (note_time_ != nullptr) {
     // The time only from a clock that has been set since this start (wall_clock()): a reading from before the
     // restart would make the next restart look hours long.
@@ -222,6 +236,39 @@ void HatchPlus::note_resume_() {
     scheduler_.hand_at_start();
   if (scheduler_.start_pending() && (light_sound_.fade_idle() || light_sound_.fading_in()) && (!light_sound_.expects_sound() || r.playing == 1))
     scheduler_.start_whole();
+}
+// Each second, from the note: what the copy for a power cut should say, and whether that is worth a write now.
+void HatchPlus::keep_power_cut_copy_(const ResumeRecord &r) {
+  ResumeRecord want;
+  std::memset(&want, 0, sizeof(want));
+  // While the switch is off the copy says "nothing on": switched on later, it must not bring back something old.
+  // A schedule, a routine or an end still to come depend on how long the power was off: those are left to the
+  // Scheduler's own catch-up, as before.
+  const bool open_ended = r.off_in_ms == 0 && scheduler_.active_schedule() < 0 && runner_.slot() < 0;
+  if (power_cut_on_() && valid_resume(r) && open_ended) want = r;
+  const bool was = valid_resume(power_cut_copy_), is = valid_resume(want);
+  if (!was && !is) return;
+  // What matters: on or off, the light's on or off and its effect, the sound and whether it plays, the favourite,
+  // the count of tries. A step of the volume or the brightness waits (POWER_CUT_SETTLE_MS since the last write).
+  const bool matters = was != is ||
+      (is && (want.light_on != power_cut_copy_.light_on || want.effect != power_cut_copy_.effect ||
+              want.playing != power_cut_copy_.playing || want.repeat != power_cut_copy_.repeat ||
+              want.slot != power_cut_copy_.slot || want.attempts != power_cut_copy_.attempts ||
+              std::strncmp(want.uri, power_cut_copy_.uri, URI_SIZE) != 0));
+  if (matters) {
+    write_power_cut_copy_(want, true);
+    return;
+  }
+  if (is && want.check != power_cut_copy_.check && static_cast<uint32_t>(millis() - power_cut_written_at_) >= POWER_CUT_SETTLE_MS)
+    write_power_cut_copy_(want, false);
+}
+// `now`: handed to flash at once (what was on must survive a cut a moment later); else at ESPHome's next write.
+bool HatchPlus::write_power_cut_copy_(const ResumeRecord &copy, bool now) {
+  power_cut_written_at_ = millis();
+  if (!power_cut_preference_.save(&copy)) return false;
+  power_cut_copy_ = copy;
+  if (now) global_preferences->sync();
+  return true;
 }
 void HatchPlus::note_routine_(const ResumeRecord &r) {
   if (routine_resume_ == nullptr) return;

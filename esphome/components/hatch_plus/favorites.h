@@ -341,6 +341,14 @@ inline bool valid_resume(const ResumeRecord &r) {
   return r.light_on || r.playing;
 }
 
+// PowerCutCopy: the same note, kept in flash under a key of its own while "Resume After Power Cut" is on, so that a
+// power cut, which empties the memory above, does not lose it. Written when what is on changes in a way that
+// matters (another favourite or sound, the light on or off, a sound started or stopped, the count of tries), and
+// otherwise at most every few minutes (a volume or brightness step), to spare the flash. Only what can be gone back
+// to without knowing how long the power was off: no schedule, no routine, no end still to come. "Nothing on" is
+// written too: an off clears it. Never erased at a start: it must last through one power cut after another.
+constexpr uint32_t POWER_CUT_STORAGE_KEY = 0x48505043;  // HPPC
+
 // Schedules kept on the device, so bedtime and wake-up do not depend on Home Assistant or Wi-Fi at that moment.
 // An entry applies one favourite slot at a time of day on chosen weekdays and can turn everything off again after
 // a number of minutes. Stored under its own key; the favourite record above is unchanged.

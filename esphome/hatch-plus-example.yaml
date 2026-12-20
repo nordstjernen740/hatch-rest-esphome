@@ -886,6 +886,16 @@ switch:
   optimistic: true
   restore_mode: RESTORE_DEFAULT_OFF
   entity_category: config
+# After a power cut, go back to the light and the card sound that were on, as after a restart (off unless switched
+# on; kept through a restart). What was on is then also kept in flash, written only when it changes in a way that
+# matters. A schedule, a routine or a favourite with its own end is left to the schedules' catch-up.
+- platform: template
+  id: resume_after_power_cut
+  name: Resume After Power Cut
+  icon: mdi:power-plug-outline
+  optimistic: true
+  restore_mode: RESTORE_DEFAULT_OFF
+  entity_category: config
 # The clock in 24-hour time. The setting is the controller's own (the Hatch's page sets the same one), so the switch
 # reads it from there and keeps no state of its own.
 - platform: template
@@ -1623,6 +1633,7 @@ hatch_plus:
   next_schedule_name_sensor_id: next_schedule_name
   turns_off_sensor_id: turns_off
   keep_sound_switch_id: keep_same_sound
+  power_cut_switch_id: resume_after_power_cut
   wall_clock: !lambda |-
     if (!id(hatch_controller).clock_set()) return 0ULL;
     auto t = id(ha_time).now();

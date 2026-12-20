@@ -66,6 +66,10 @@ CONFIG_SCHEMA = cv.All(cv.Schema({
     # keeps it playing and only moves the volume to the step's, instead of fading it out and starting it again.
     # Without the switch, or while it is off, every step starts its sound afresh.
     cv.Optional("keep_sound_switch_id"): cv.use_id(switch.Switch),
+    # While this switch is on, what was on is kept in flash too, and after a power cut the Hatch goes back to it as
+    # after a restart (the same delay, nothing touched since the start, two tries). Without it, or while it is off,
+    # a power cut brings back only a schedule that should be running.
+    cv.Optional("power_cut_switch_id"): cv.use_id(switch.Switch),
     # Published from clock_tick(), each when it changes: the selected favourite, the step of the routine that is on,
     # the minutes a snooze would give, and the decisions about schedules (one line a tick).
     cv.Optional("current_favorite_sensor_id"): cv.use_id(sensor.Sensor),
@@ -138,7 +142,8 @@ async def to_code(config):
                         ("next_schedule_sensor_id", "set_next_schedule_sensor"),
                         ("next_schedule_name_sensor_id", "set_next_schedule_name_sensor"),
                         ("turns_off_sensor_id", "set_turns_off_sensor"),
-                        ("keep_sound_switch_id", "set_keep_sound_switch")):
+                        ("keep_sound_switch_id", "set_keep_sound_switch"),
+                        ("power_cut_switch_id", "set_power_cut_switch")):
         if key in config:
             cg.add(getattr(var, setter)(await cg.get_variable(config[key])))
     cg.add(var.set_hold_ms(config["hold_time"].total_milliseconds))

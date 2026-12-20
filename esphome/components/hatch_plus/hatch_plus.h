@@ -128,6 +128,10 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void set_clock_follow_switch(switch_::Switch *value) { clock_follow_ = value; }
   // While on, a routine step whose looping sound already plays keeps it playing (see routine_start_sound).
   void set_keep_sound_switch(switch_::Switch *value) { keep_sound_ = value; }
+  // Optional. While this switch is on, what was on is also kept in flash (see PowerCutCopy), and after a power cut
+  // the Hatch goes back to it as it does after a restart. Without the switch, or while it is off, a power cut
+  // brings back only a schedule that should be running.
+  void set_power_cut_switch(switch_::Switch *value) { power_cut_switch_ = value; }
   // Optional. The night light's rainbow switch, for a light that has only that: a favourite then remembers whether
   // the rainbow was playing, and puts it back (or ends it) when it is applied, on the Hatch itself.
   void set_rainbow_switch(switch_::Switch *value) { rainbow_ = value; }
@@ -464,6 +468,7 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   select::Select *stock_sound_{nullptr};
   switch_::Switch *loop_switch_{nullptr}, *clock_switch_{nullptr}, *clock_follow_{nullptr}, *rainbow_{nullptr};
   switch_::Switch *keep_sound_{nullptr};
+  switch_::Switch *power_cut_switch_{nullptr};
   hatch_night_light::HatchNightLight *night_light_{nullptr};
   void follow_clock_();
   void show_off_();
@@ -499,6 +504,16 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void restore_routine_(const ResumeRecord &record);
   void carry_in_();
   ESPPreferenceObject carry_preference_;
+  // The note's copy in flash for a power cut (see PowerCutCopy): what flash holds now, when it was written, whether
+  // this start took what was on from it.
+  bool power_cut_on_() const { return power_cut_switch_ != nullptr && power_cut_switch_->state; }
+  void keep_power_cut_copy_(const ResumeRecord &note);
+  bool write_power_cut_copy_(const ResumeRecord &copy, bool now);
+  ESPPreferenceObject power_cut_preference_;
+  ResumeRecord power_cut_copy_{};
+  uint32_t power_cut_written_at_{0};
+  bool power_cut_taken_{false};
+  static constexpr uint32_t POWER_CUT_SETTLE_MS = 5u * 60000u;
   // The minute mark's copy in flash across an orderly restart (see MinuteMark; the Scheduler has the mark).
   ESPPreferenceObject minute_carry_preference_;
   bool orderly_restart_{true};
