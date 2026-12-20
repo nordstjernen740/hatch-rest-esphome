@@ -1,0 +1,17 @@
+{
+ "name": "Hatch Rest and Rest+ (ESPHome)",
+ "version": "2026.12.73",
+ "builds": [
+  {
+   "chipFamily": "ESP32",
+   "ota": {
+    "md5": "91dfa4788dd60654b67a66d8e4940a1d",
+    "path": "hatch-rest-2026.12.73.ota.bin",
+    "summary": "Preview sounds on this device or the Hatch. Home Assistant previews use Hatch card 1.25.0 or newer.",
+    "release_url": "https://github.com/redi2001/hatch-rest-esphome/blob/home/docs/web-page.md"
+   }
+  }
+ ],
+ "signed": "aGF0Y2gtdXBkYXRlIDEKdmVyc2lvbj0yMDI2LjEyLjczCnBhdGg9aGF0Y2gtcmVzdC0yMDI2LjEyLjczLm90YS5iaW4KbWQ1PTkxZGZhNDc4OGRkNjA2NTRiNjdhNjZkOGU0OTQwYTFkCnNoYTI1Nj1jYWEyZGNhM2MyMzE4NTZmZmI1NzlkNDc2NGQ2ZTNkNDExODFjNDgwOTUwZDE4MDY0YWNkYmVkZjgxMzcwOGNlCnNpemU9MjQ4MDg4MApjaGFubmVsPWVhcmx5Cg==",
+ "signature": "YCpT6qqqm2FBkDz1SciifR4qLaSS592YjdCixB6xysDrYSBYSfjoT6O/JbjCEML9/D5CQhUyrZvQGoRhs3zyqA=="
+}

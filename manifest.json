@@ -1,0 +1,17 @@
+{
+ "name": "Hatch Rest and Rest+ (ESPHome)",
+ "version": "2026.12.72",
+ "builds": [
+  {
+   "chipFamily": "ESP32",
+   "ota": {
+    "md5": "eab09b9f0dc9113b88602a72a75cd74c",
+    "path": "hatch-rest-2026.12.72.ota.bin",
+    "summary": "Routine step events for Home Assistant. Use Hatch card 1.24.0 or newer to edit event names.",
+    "release_url": "https://github.com/redi2001/hatch-rest-esphome/releases/tag/2026.12.72"
+   }
+  }
+ ],
+ "signed": "aGF0Y2gtdXBkYXRlIDEKdmVyc2lvbj0yMDI2LjEyLjcyCnBhdGg9aGF0Y2gtcmVzdC0yMDI2LjEyLjcyLm90YS5iaW4KbWQ1PWVhYjA5YjlmMGRjOTExM2I4ODYwMmE3MmE3NWNkNzRjCnNoYTI1Nj0xMzAyYTM5OWY2YjY5NTRhYzVmMWU1MThiZGFlMDFkNzcyNmMxMzEzOGEzYjgyNTNlZTBiNWNkZDllNTI4MzI3CnNpemU9MjQ3NjM2OApjaGFubmVsPXN0YWJsZQo=",
+ "signature": "cNAVbzUhyVN8rLIKCFcTvYXVvSGZYGsRa4bXQz1McbOZEstm5s/JjUTYAC09xym7NGQBy3GZycR/Xzfd9T0heA=="
+}
