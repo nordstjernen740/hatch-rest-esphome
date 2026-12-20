@@ -28,6 +28,16 @@ and a power button that turns everything off while something is on. On a Rest+ i
 with a bolt while the Hatch has power; Settings, About says how long a full charge is away while it charges (an
 estimate).
 
+**Preview a sound.** When editing a schedule or touch ring item, choose **Change** under **Sound**.
+The play button beside a sound previews up to five seconds on **This device**. Use your phone or computer's
+volume controls. To hear the Hatch itself, select **Hatch**, adjust the preview slider, then press play.
+Tap the same button again to stop. Tap the sound's name to select it. The step keeps its own volume.
+**Try this step on the Hatch** uses the step's settings, including the light.
+
+For files on the Hatch, local previews need firmware 2026.12.73 or newer and either Home Assistant with
+card 1.25.0 or newer or the signed-in page on your home network. The Hatch sends a short mono sample
+of a 16-bit PCM WAV or the beginning of an MP3. An unavailable preview never starts the Hatch speaker.
+
 **My recordings.** A group in the sound list. An MP3 or WAV goes up as it is (up to 50 MB). Anything else the
 browser can play, a phone's voice memo or a video's sound included, is converted in the browser to a 16 kHz mono WAV
 first (up to 20 minutes). Recordings go onto the card under `/Recordings`, play like any other sound, and can be

@@ -75,3 +75,23 @@ def test_a_folder_is_read_once_and_pages_are_the_same(tmp_path):
         "-o", str(executable),
     ], check=True)
     assert "library index ok" in subprocess.run([str(executable), str(tmp_path)], check=True, capture_output=True, text=True).stdout
+
+
+def test_preview(tmp_path):
+    import struct
+    import wave
+    exe = tmp_path / "preview"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(ROOT / "esphome/components/sd_cache"),
+                    str(ROOT / "tests/host/sd_cache/preview_test.cpp"), "-o", str(exe)], check=True)
+    sounds = tmp_path / "Sleep_Sounds"
+    sounds.mkdir()
+    for name, hz, channels, samples in [("stereo", 44100, 2, [32767, -32767] * 44100 * 6),
+                                         ("mono", 16000, 1, [32767, -32768] * 500)]:
+        with wave.open(str(sounds / f"{name}.wav"), "wb") as w:
+            w.setparams((channels, 2, hz, 0, "NONE", ""))
+            w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    (sounds / "empty.wav").write_bytes(b"")
+    (sounds / "bad.wav").write_bytes(b"RIFF0000WAVEdata" + b"\xff" * 50)
+    (sounds / "music.mp3").write_bytes(b"ID3\x04\0\0\0\x01\0\0" + b"z" * 16384 + b"a" * 3000 + b"end")
+    subprocess.run([str(exe), str(tmp_path)], check=True)

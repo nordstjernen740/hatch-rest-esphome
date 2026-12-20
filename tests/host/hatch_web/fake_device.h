@@ -306,6 +306,13 @@ class FakeDevice : public Device {
   void show_address() override { log.push_back("address"); }
   void restart() override { log.push_back("restart"); }
   std::string stock_text;
+  bool preview_sound(const std::string &uri, unsigned offset, std::string &data, unsigned &rate, bool &more) override {
+    if (uri != "hatch-library:///Sleep_Sounds/test.wav" || offset > 3000) return false;
+    data.assign(offset ? 1 : 3000, char(255));
+    rate = 11025;
+    more = !offset;
+    return true;
+  }
   std::string stock_favorites(std::string &out) override { if (stock_text.empty()) return "This Hatch has no favourites saved by the Hatch app"; out = stock_text; return ""; }
   LibraryList library(const std::string &directory, int offset, int limit) override {
     LibraryList out;

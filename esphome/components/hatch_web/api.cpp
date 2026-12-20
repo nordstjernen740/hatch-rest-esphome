@@ -92,6 +92,41 @@ void Api::ha_items(long offset, JsonObject out, size_t limit) {
   out["next"] = piece.next;
   if (!out["data"].set(piece.data)) busy();
 }
+static std::string encode_piece(const char *bytes, size_t count) {
+  static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string data;
+  data.reserve((count + 2) / 3 * 4);
+  for (size_t at = 0; at < count; at += 3) {
+    const uint8_t a = static_cast<uint8_t>(bytes[at]);
+    const bool two = at + 1 < count, three = at + 2 < count;
+    const uint8_t b = two ? static_cast<uint8_t>(bytes[at + 1]) : 0, c = three ? static_cast<uint8_t>(bytes[at + 2]) : 0;
+    data += LETTERS[a >> 2];
+    data += LETTERS[((a & 3) << 4) | (b >> 4)];
+    data += two ? LETTERS[((b & 15) << 2) | (c >> 6)] : '=';
+    data += three ? LETTERS[c & 63] : '=';
+  }
+  return data;
+}
+
+// The same read-only request for the page and the card. Never expose recordings over setup or travel Wi-Fi.
+Reply Api::op_preview_(const Ask &ask) {
+  using namespace internal;
+  if (!access::owner_at_home(ask.where)) return fail("Sign in at home to preview", 403);
+  long offset;
+  if (!whole(ask.doc["offset"], 0, 95999, offset)) return fail("Invalid preview offset");
+  if (dev_.largest_block() < 12288 || dev_.buffer_free() < 32768) return fail("Preview busy", 503);
+  unsigned rate = 0;
+  bool more = false;
+  std::string bytes;
+  if (!dev_.preview_sound(ask.doc["uri"] | "", offset, bytes, rate, more) || bytes.empty())
+    return fail("Preview unavailable", 404);
+  auto out = document_();
+  out["rate"] = rate;  // 0 for MP3, otherwise mono mu-law samples per second
+  out["next"] = more ? offset + long(bytes.size()) : -1L;
+  out["data"] = encode_piece(bytes.data(), bytes.size());
+  return json(out);
+}
+
 // hatch_stock(offset): the routine file the original firmware kept on the card (GET /api/stock), for a reader that
 // reaches the Hatch only through Home Assistant: the piece of `limit` bytes that starts at `offset`, in base64.
 // The file is read from the card for every piece (it is a few kilobytes, asked for by hand).
@@ -108,18 +143,7 @@ void Api::ha_stock(long offset, JsonObject out, size_t limit) {
   const size_t total = r.body.size();
   const size_t from = offset < 0 || static_cast<size_t>(offset) > total ? total : static_cast<size_t>(offset);
   const size_t count = total - from < limit ? total - from : limit;
-  static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  std::string data;
-  data.reserve((count + 2) / 3 * 4);
-  for (size_t at = 0; at < count; at += 3) {
-    const uint8_t a = static_cast<uint8_t>(r.body[from + at]);
-    const bool two = at + 1 < count, three = at + 2 < count;
-    const uint8_t b = two ? static_cast<uint8_t>(r.body[from + at + 1]) : 0, c = three ? static_cast<uint8_t>(r.body[from + at + 2]) : 0;
-    data += LETTERS[a >> 2];
-    data += LETTERS[((a & 3) << 4) | (b >> 4)];
-    data += two ? LETTERS[((b & 15) << 2) | (c >> 6)] : '=';
-    data += three ? LETTERS[c & 63] : '=';
-  }
+  const auto data = encode_piece(r.body.data() + from, count);
   out["total"] = total;
   out["offset"] = from;
   out["next"] = from + count < total ? static_cast<long>(from + count) : -1L;
@@ -150,6 +174,7 @@ const Api::Op *Api::find_op_(const std::string &name) {
       {"browser_password_clear", OWNER, &Api::op_browser_password_clear_, nullptr},
       {"wifi_setup", AP_ONLY, &Api::op_wifi_setup_, "Join the Hatch's own Wi-Fi to change its network"},
       {"light", 0, &Api::op_light_, nullptr},
+      {"preview", HOME_ONLY, &Api::op_preview_, nullptr},
       {"sound", 0, &Api::op_sound_, nullptr},
       {"stop", 0, &Api::op_stop_, nullptr},
       {"pause", 0, &Api::op_pause_, nullptr},

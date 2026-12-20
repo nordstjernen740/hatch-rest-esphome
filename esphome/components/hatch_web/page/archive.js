@@ -83,7 +83,7 @@ function filterSounds(all, kind, query, stars) {
   return all.filter((x) => x.kind === Number(kind));
 }
 
-function soundRows(list, { action, choose, query, kind, stars, mark, picture, recordingMenu, menu }) {
+function soundRows(list, { action, choose, query, kind, stars, mark, preview, playing, picture, recordingMenu, menu }) {
   const letters = !query && list.length > 40, mixed = query || kind === "star";
   let out = `<p class="count">${list.length} ${list.length === 1 ? "sound" : "sounds"}</p>`, letter = "";
   for (const x of list) {
@@ -94,12 +94,13 @@ function soundRows(list, { action, choose, query, kind, stars, mark, picture, re
     }
     const key = x.key || x.uri, star = stars.has(key);
     const sub = [fmtLen(x.sec), x.who, x.stream ? "streams" : "", mixed ? KINDS[x.kind] : ""].filter(Boolean).join(" · ");
+    const active = choose && (preview?.job?.key === key || (playing === key && preview?.onSpeaker(playing)));
     const showMenu = recordingMenu && x.rec;
     const expanded = menu === "c" + key;
     out += `<div class="prow ${x.rec ? "rec" : ""} ${mark === key ? "sel" : ""}">
       <button class="pmain" ${action}="${action === "data-a" ? "sound" : "pick"}" data-v="${esc(key)}"><span class="pth">${choose ? I_NOTE : I_PLAY}${picture(x)}</span>
       <span class="ptxt"><span class="pt">${esc(x.name)}</span>${sub ? `<span class="ps">${esc(sub)}</span>` : ""}</span></button>
-      ${choose ? `<button class="iconbtn" ${action}="preview" data-v="${esc(key)}" aria-label="Play ${esc(x.name)} on the Hatch">${I_PLAY}</button>` : ""}
+      ${choose ? `<button class="iconbtn" ${action}="preview" data-v="${esc(key)}" aria-label="${active ? "Stop" : "Play"} ${esc(x.name)} on ${preview?.hatch ? "the Hatch" : "this device"}">${active ? preview.job?.loading ? '<span class="pvwait"></span>' : svgIcon("M6 6h12v12H6z") : I_PLAY}</button>` : ""}
       <button class="iconbtn star ${star ? "on" : ""}" ${action}="star" data-v="${esc(key)}" aria-label="${star ? "Remove the star from" : "Star"} ${esc(x.name)}" aria-pressed="${star}">${star ? I_STAR : I_STAR_O}</button>
       ${showMenu ? `<button class="iconbtn" ${action}="menu" data-v="c${esc(key)}" aria-label="More for ${esc(x.name)}" aria-expanded="${expanded}">${I.dots}</button>
         ${expanded ? `<div class="menu"><button ${action}="recname" data-v="${esc(key)}">${I.pencil}Rename</button>

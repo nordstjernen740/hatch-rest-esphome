@@ -50,7 +50,13 @@ async function click(ev) {
   else if (a === "mute") act("mute", { on: !S.s.sound.muted }, false, pathGuess("sound.muted", !S.s.sound.muted));
   else if (a === "readfiles") readFiles(true);
   else if (a === "sound") { if (S.pick) { EDITOR.sound(e, v); S.pick = null; S.q = ""; } else playUri(v); }
-  else if (a === "preview") playUri(v);
+  else if (a === "preview-to" && S.pick) S.preview.select(v);
+  else if (a === "preview" && S.pick) {
+    if (v === S.s.sound.uri && S.s.sound.state !== "idle" && S.preview.onSpeaker(v)) {
+      S.preview.speakerKey = null;
+      act("stop", {}, false, soundGuess(""));
+    } else S.preview.play(v, v, entryOf(v).stream, (vol) => act("sound", { uri: v, vol }, false, soundGuess(v, vol)));
+  }
   else if (a === "addrec") chooseRec();
   else if (a === "rec") startRec();
   else if (a === "recstop") stopRec();
@@ -148,7 +154,10 @@ async function click(ev) {
     // The editor's presses (editor.js says what follows from one).
     const r = EDITOR.press(a, v, e, editorPlace());
     if (!r) return;
-    if (r.pick) { S.pick = true; S.q = ""; openSounds(); }
+    if (r.pick) {
+      S.preview = new SoundPreview(S.s.sound.muted ? 0 : S.s.sound.vol, readPreview, render, say);
+      S.pick = true; S.q = ""; openSounds();
+    }
     else if (r.play) tryStep();
     else if (r.say) return say(r.say);
     else if (r.ask) await save();

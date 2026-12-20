@@ -3,6 +3,7 @@
 
 #ifdef USE_ESP32
 
+#include "preview.h"
 #include "card_paths.h"
 #include "http_get.h"
 
@@ -107,6 +108,11 @@ LibraryPage LibraryService::page(const std::string &directory, int32_t offset, i
   }
   FatDirReader reader(this->card_.card());
   return this->index_.page(reader, BASE_PATH, directory, offset, limit);
+}
+
+bool LibraryService::preview_sound(const std::string &uri, unsigned offset, std::string &data, unsigned &rate, bool &more) {
+  if (this->owner_->card_use().may_start(CardUse::Kind::COPY)) return false;
+  return preview::read(BASE_PATH, uri, offset, data, rate, more);
 }
 
 LibraryChunk LibraryService::read(const std::string &path, int32_t offset, int32_t length) {

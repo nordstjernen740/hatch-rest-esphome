@@ -274,6 +274,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void show_address() override;
   void restart() override { restart_at_ = (millis() + 700) | 1u; }  // never 0: that means "none asked for"
   LibraryList library(const std::string &directory, int offset, int limit) override;
+  bool preview_sound(const std::string &uri, unsigned offset, std::string &data, unsigned &rate, bool &more) override {
+    return this->source_->preview_sound(uri, offset, data, rate, more);
+  }
   std::string stock_favorites(std::string &out) override;
   bool set_sched_skip(int index, int times) override;
   int loudest() override;

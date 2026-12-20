@@ -250,6 +250,7 @@ class Device {
   virtual void restart() = 0;
   virtual LibraryList library(const std::string &directory, int offset, int limit) = 0;
   // The favourites Hatch's own app saved on the card (one JSON text): "" and the text, or why there is none.
+  virtual bool preview_sound(const std::string &, unsigned, std::string &, unsigned &, bool &) { return false; }
   virtual std::string stock_favorites(std::string &out) = 0;
   virtual bool set_sched_skip(int index, int times) = 0;
   virtual int loudest() = 0;  // percent, 10-100

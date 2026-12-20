@@ -28,7 +28,7 @@ function soundList(mode, chosen) {
   const rows = !list.length ? (mine && (S.up || S.rec) ? "" : `<p class="hint">${q ? "Nothing matches that search." : "Nothing here yet."}</p>`)
     : mode === "play" && !q && S.kind === 0 ? `<div class="tiles">${list.map((x) => `<button class="stile ${mark === x.uri ? "sel" : ""}" data-a="sound" data-v="${esc(x.uri)}"><span class="sic">${I.music}${picImg(x.uri)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>`
     : soundRows(list, { action: "data-a", choose: mode === "pick", query: q, kind: S.kind,
-      stars, mark, picture: (x) => picImg(x.uri), recordingMenu: mode === "play", menu: S.menu });
+      stars, mark, playing, preview: S.preview, picture: (x) => picImg(x.uri), recordingMenu: mode === "play", menu: S.menu });
   return `<input class="search" type="text" data-k="q" value="${esc(S.q)}" placeholder="Search ${all.length} sounds" aria-label="Search sounds">
     <div class="kinds fit" style="--kf:${S.kf || 13.5}px">${kinds.map(([i, k]) => `<button class="chip ${!q && S.kind === i ? "sel" : ""}" data-a="kind" data-v="${i}" aria-pressed="${!q && S.kind === i}"${i === REC ? ` aria-label="${k}" title="${k}">${I.mic}` : `>${k}`}</button>`).join("")}</div>
     ${S.files ? "" : `<div class="warn"><span>${S.reading ? "Reading the sounds on the card…" : "This Hatch has hundreds more sounds on its card."}</span>${S.reading ? "" : `<button class="primary" data-a="readfiles">Read the sound list</button>`}</div>`}

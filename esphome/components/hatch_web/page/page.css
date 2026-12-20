@@ -169,3 +169,17 @@ input[type=text].bare{flex:1;min-width:0;width:auto;height:40px;border-radius:12
 .arch li{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #182b50}.arch li small{color:var(--mute);font-size:13px}
 .star.on{color:var(--accent)}
 .letter{position:sticky;top:-8px;background:var(--bg);color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em;padding:10px 2px 4px;z-index:1}
+.pvwait{width:16px;height:16px;border:2px solid var(--mute);border-top-color:transparent;border-radius:50%;animation:pvs 1s linear infinite}
+@keyframes pvs{to{transform:rotate(360deg)}}
+.previewctl{margin:0 0 10px;background:var(--card);border-radius:14px;padding:9px 10px 9px 16px;container-type:inline-size}
+.destrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.destrow>span{white-space:nowrap}
+.previewctl .seg.mini{margin:0;grid-template-columns:1.25fr 1fr;max-width:253px;flex:1}
+.previewctl .seg.mini button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.previewctl .seg.mini button svg{width:18px;height:18px}
+.previewctl .levels{display:flex;align-items:center;gap:11px;padding:6px 5px 0 0}
+.previewctl .levels span{display:flex}
+.previewctl output{color:var(--accent);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.previewctl input[type=range]{flex:1}
+@container(max-width:322px){.previewctl .seg.mini button svg{display:none}.previewctl .seg.mini button{font-size:13px}}
+@container(max-width:250px){.destrow{align-items:stretch;flex-direction:column;gap:6px}}

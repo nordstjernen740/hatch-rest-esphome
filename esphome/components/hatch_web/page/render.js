@@ -1,4 +1,5 @@
 function render() {
+  if (!S.pick && S.preview) { S.preview.stop(); S.preview = null; }
   if (dragging || (down && Date.now() - downAt < 4000)) { waiting = true; return; }
   waiting = false;
   // On the Hatch's own Wi-Fi, a Hatch that has a home Wi-Fi takes nothing until its bottom button is pressed.

@@ -47,6 +47,29 @@ struct Budget : ArduinoJson::Allocator {
 };
 
 int main() {
+  {
+    Rig r;
+    const std::string body = R"({"op":"preview","uri":"hatch-library:///Sleep_Sounds/test.wav","offset":0})";
+    Request req{true, "/api/do", "", body};
+    assert(r.api.handle(req).status == 403);
+    req.signed_in = true;
+    assert(r.api.handle(req).status == 503);
+    r.dev.free_bytes = 80000;
+    const auto page = r.api.handle(req);
+    assert(page.status == 200 && page.body.size() < 4800);
+    JsonDocument reply, chunk;
+    r.api.ha_request(body, reply.to<JsonObject>());
+    assert(reply["status"] == 200 && page.body == reply["body"].as<std::string>());
+    assert(!deserializeJson(chunk, page.body) && chunk["next"] == 3000 && chunk["rate"] == 11025);
+    assert(chunk["data"].as<std::string>() == std::string(4000, '/'));
+    req.setup = req.window = true;
+    assert(r.api.handle(req).status == 403);
+    req.setup = false;
+    req.body = R"({"op":"preview","uri":"hatch-library:///Sleep_Sounds/test.wav","offset":3000})";
+    assert(!deserializeJson(chunk, r.api.handle(req).body) && chunk["next"] == -1 && chunk["data"] == "/w==");
+    req.body = R"({"op":"preview","offset":-1})";
+    assert(r.api.handle(req).status == 400 && r.dev.log.empty());
+  }
   { // Even a failure halfway through a list must never look like a successful, shorter list.
     FakeDevice dev;
     Budget budget;

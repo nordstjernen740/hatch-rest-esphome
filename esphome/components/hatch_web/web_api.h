@@ -147,6 +147,7 @@ class Api {
 
   // What is on now (api_ops_now.cpp).
   Reply op_light_(const Ask &ask);
+  Reply op_preview_(const Ask &ask);
   Reply op_sound_(const Ask &ask);
   Reply op_stop_(const Ask &ask);
   Reply op_pause_(const Ask &ask);

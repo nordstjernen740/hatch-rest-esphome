@@ -52,6 +52,7 @@ class LibraryService {
   // The card was mounted or is being put away: what was read of its folders is no longer true. Any task.
   void forget_folders() { this->index_.invalidate(); }
   // One piece of a library file (read-only), to copy a sound off the card.
+  bool preview_sound(const std::string &uri, unsigned offset, std::string &data, unsigned &rate, bool &more);
   LibraryChunk read(const std::string &path, int32_t offset, int32_t length);
   // What the original firmware saved for Hatch's app (read_stock_routines): "" and the text, or why not.
   std::string stock_routines(std::string &out);

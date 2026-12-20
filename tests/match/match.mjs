@@ -256,6 +256,7 @@ try {
   await screen('Touch ring / Add (editor)', await both('addring'));
   if (mode === 'sim') {
     await screen('Touch ring / Choose a sound', await both('e-pick'));
+    await screen('Touch ring / Preview on Hatch', await both('preview-to', 'hatch'));
     await both('pickback');
   }
   await both('e-cancel'); await sleep(WAIT);

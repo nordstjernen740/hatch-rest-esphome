@@ -12,6 +12,7 @@ function input(ev) {
     if (pos) pos.textContent = fmtClock(n);
     if ((k === "vol" || k === "l-b" || k === "l-hue") && Date.now() - sent > 250) { sent = Date.now(); change(ev, true); }
   }
+  if (k === "preview-vol") S.preview.slide(el);
   if (k === "q") { S.q = el.value; render(); }
   if (k === "msg") S.msg = el.value;
   if (k === "ask" && S.ask) S.ask.input = el.value;
@@ -19,7 +20,9 @@ function input(ev) {
 }
 function change(ev, moving) {
   const el = ev.target, k = el.dataset.k, e = S.edit, n = Number(el.value);
-  if (k === "vol") act("vol", { v: n }, true, pathGuess("sound.vol", n));
+  if (k === "preview-vol" && S.s.sound.state !== "idle" && S.preview?.onSpeaker(S.s.sound.uri))
+    act("vol", { v: n }, false, pathGuess("sound.vol", n));
+  else if (k === "vol") act("vol", { v: n }, true, pathGuess("sound.vol", n));
   else if (k === "l-b") light({ b: n });
   else if (k === "l-hue") light({ on: true, rgbw: hueToRgbw(n), ...fxBody(S.s.light.on ? S.s.light : {}) });
   else if (k === "kb") { hold("kb", n); act("clock", { b: n }); }

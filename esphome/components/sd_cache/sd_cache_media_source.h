@@ -79,6 +79,9 @@ class SdCacheMediaSource final : public Component,
     return this->library_.page(directory, offset, limit, sliced);
   }
   void cancel_library_listing() { this->library_.cancel_listing(); }
+  bool preview_sound(const std::string &uri, unsigned offset, std::string &data, unsigned &rate, bool &more) {
+    return this->library_.preview_sound(uri, offset, data, rate, more);
+  }
   LibraryChunk library_read(const std::string &path, int32_t offset, int32_t length) {
     return this->library_.read(path, offset, length);
   }
