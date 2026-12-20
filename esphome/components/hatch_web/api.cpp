@@ -111,14 +111,23 @@ static std::string encode_piece(const char *bytes, size_t count) {
 // The same read-only request for the page and the card. Never expose recordings over setup or travel Wi-Fi.
 Reply Api::op_preview_(const Ask &ask) {
   using namespace internal;
-  if (!access::owner_at_home(ask.where)) return fail("Sign in at home to preview", 403);
+  const std::string uri = ask.doc["uri"] | "";
+  // Existing installations without a page password can preview the factory folders at home.
+  // Never offer uploaded recordings or downloads through an unsigned page request. The reader
+  // also validates the whole library path, including its directory, file extension and traversal.
+  if (!access::owner_at_home(ask.where)) {
+    const bool factory = uri.starts_with("hatch-library:///Rest_Sounds/wav/") || uri.starts_with("hatch-library:///Sleep_Sounds/") ||
+                         uri.starts_with("hatch-library:///Alarm_Sounds/") || uri.starts_with("hatch-library:///RestMini_Sounds/") ||
+                         uri.starts_with("hatch-library:///Restore_Sounds/");
+    if (dev_.has_browser_password() || !factory) return fail("Sign in at home to preview", 403);
+  }
   long offset;
   if (!whole(ask.doc["offset"], 0, 95999, offset)) return fail("Invalid preview offset");
   if (dev_.largest_block() < 12288 || dev_.buffer_free() < 32768) return fail("Preview busy", 503);
   unsigned rate = 0;
   bool more = false;
   std::string bytes;
-  if (!dev_.preview_sound(ask.doc["uri"] | "", offset, bytes, rate, more) || bytes.empty())
+  if (!dev_.preview_sound(uri, offset, bytes, rate, more) || bytes.empty())
     return fail("Preview unavailable", 404);
   auto out = document_();
   out["rate"] = rate;  // 0 for MP3, otherwise mono mu-law samples per second

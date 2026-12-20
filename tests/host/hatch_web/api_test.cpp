@@ -51,7 +51,19 @@ int main() {
     Rig r;
     const std::string body = R"({"op":"preview","uri":"hatch-library:///Sleep_Sounds/test.wav","offset":0})";
     Request req{true, "/api/do", "", body};
+    r.dev.free_bytes = 80000;
+    assert(r.api.handle(req).status == 200);
+    for (const char *folder : {"Recordings", "Downloaded", "Other"}) {
+      Request other = req;
+      other.body.replace(other.body.find("Sleep_Sounds"), 12, folder);
+      assert(r.api.handle(other).status == 403);
+    }
+    req.setup = true;
     assert(r.api.handle(req).status == 403);
+    req.setup = false;
+    r.dev.page_password = true;
+    assert(r.api.handle(req).status == 403);
+    r.dev.free_bytes = 0;
     req.signed_in = true;
     assert(r.api.handle(req).status == 503);
     r.dev.free_bytes = 80000;
