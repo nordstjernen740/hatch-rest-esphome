@@ -182,6 +182,10 @@ class Api {
   Reply op_wifi_scan_(const Ask &ask);
   Reply op_browser_password_clear_(const Ask &ask);
   Reply op_wifi_setup_(const Ask &ask);
+  Reply op_wifi_add_(const Ask &ask);
+  Reply op_wifi_remove_(const Ask &ask);
+  Reply op_wifi_home_(const Ask &ask);
+  Reply give_network_(const Ask &ask, const std::string &ssid, const std::string &password);
   Reply op_label_(const Ask &ask);
   Reply op_zone_(const Ask &ask);
   Reply op_zone_auto_(const Ask &ask);

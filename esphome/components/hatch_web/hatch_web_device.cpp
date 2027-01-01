@@ -172,10 +172,14 @@ bool HatchWeb::has_wifi() {
 #ifdef USE_HATCH_WEB_TRAVEL
   if (this->travel_.on()) return !this->home_ssid_.empty();
 #endif
+#ifdef USE_HATCH_WEB_NETWORKS
+  // (ESPHome's Wi-Fi has none while the search waits: networks.h.)
+  if (this->nets_.has_home()) return true;
+#endif
   return wifi::global_wifi_component != nullptr && wifi::global_wifi_component->has_sta();
 }
 bool HatchWeb::forget_browser_password() {
-  if (!this->browser_password_enabled()) return false;
+  if (!this->browser_password_enabled() || this->away()) return false;
   BrowserPassword none{};   // an empty value is not a valid password, so nothing is loaded from it at the next start
   if (!this->password_preference_.save(&none) || !global_preferences->sync()) return false;
   std::lock_guard lock(this->password_mutex_);

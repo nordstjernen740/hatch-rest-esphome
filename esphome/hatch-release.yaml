@@ -31,6 +31,11 @@
 #      forgotten again and the set-up Wi-Fi comes back, with the page saying so.
 #   4. Optional: add it to Home Assistant (ESPHome integration); Home Assistant gives it its key then.
 #
+# More than one Wi-Fi: the network given at the set-up is the Hatch's home. Its page keeps up to four more (Settings,
+# Wi-Fi), for a trip. It joins home when it sees it, else the strongest of the others. On those the page wants two
+# presses of the bottom button or the page password, and updates, starting over and the page password stay for
+# home (components/hatch_web/networks.h and access.h).
+#
 # A builder still needs a secrets.yaml with the keys the shared files name (wifi_ssid, wifi_password, encryption_key:
 # any values): every one of them is replaced here, and none ends up in the image (checked by scripts/scan_image.py).
 substitutions:
@@ -208,7 +213,9 @@ api:
   - action: start_over
     variables: {}
     then:
-    - lambda: id(hatch_web_page).start_over();
+    - lambda: |-
+        // (Not on a network that is not its home: hatch_web/access.h.)
+        if (!id(hatch_web_page).away()) id(hatch_web_page).start_over();
 # Updates: with Home Assistant's key (once it has given one), or with this unit's own password, which it makes at
 # its first start (told to Home Assistant, and on the page to whoever signed in with a page password); the
 # placeholder below is replaced then and is no secret.
@@ -278,6 +285,7 @@ interval:
   - lambda: |-
       // (In travel mode there is no network to look on.)
       if (!id(auto_update).state || !id(hatch_controller).clock_set() || id(hatch_web_page).travel() || id(hatch_web_page).radio_taken()) return;
+      if (id(hatch_web_page).away()) return;   // updates are for the home Wi-Fi (hatch_web/access.h)
       id(hatch_controller).settle_clock();   // the timezone in use, before the hour is read
       auto now = id(ha_time).now();
       if (!now.is_valid()) now = id(sntp_time).now();
@@ -290,7 +298,9 @@ interval:
   then:
   - lambda: |-
       // In travel mode a firmware on trial waits: it is neither proven nor given up on without its network.
-      id(firmware_fallback).set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken());
+      // (So it does while the search for a network waits for a phone on the Hatch's own: hatch_web/networks.h.)
+      id(firmware_fallback).set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken() || id(hatch_web_page).search_waits());
+      id(firmware_update).set_away(id(hatch_web_page).away());
       // A firmware on trial is proven only once something has reached it: its page answering is one way.
       if (id(hatch_web_page).page_answered()) id(firmware_fallback).note_page_answered();
       // Nothing is installed from the page over a firmware that has not proven itself yet.

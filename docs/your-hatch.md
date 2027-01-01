@@ -27,6 +27,12 @@ Once the Hatch has a Wi-Fi, its own `hatch-xxxxxx` network (which it opens when 
 what is on. To change something there, press the two-arrows button underneath twice: the Hatch says "Changes are
 allowed now", for 5 minutes. Updates, starting over, the page password and recordings are taken only over your home Wi-Fi.
 
+**Taking it along.** The Hatch can keep four more Wi-Fi networks beside your home's. Before the trip: Settings, Wi-Fi,
+Add. There already: wait for its own `hatch-xxxxxx` network, join it, press the two-arrows button twice, and add the
+Wi-Fi on the page that opens. Its home stays saved, and it goes back to it by itself when it is switched on at home.
+On a Wi-Fi that is not its home the page wants the two presses too (or the page password), and it takes no updates.
+[More](web-page.md#more-than-one-wi-fi)
+
 ## Using it
 
 - Tap the top to step through the saved lights and sounds; hold it to turn off.

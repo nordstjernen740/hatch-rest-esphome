@@ -57,6 +57,9 @@ void HatchWeb::setup() {
     }
   }
   this->zone_begin_();
+#ifdef USE_HATCH_WEB_NETWORKS
+  this->networks_load_();   // (again: at a Hatch's first start the original firmware's network was put there meanwhile)
+#endif
 #ifdef USE_HATCH_WEB_SETUP
   if (this->generate_ap_password_) this->make_ap_password_();
   // A network given on the set-up screen is on trial for its first start (see loop()).
@@ -131,9 +134,13 @@ void HatchWeb::loop() {
     this->restart_at_ = 0;
     App.safe_reboot();
   }
+#ifdef USE_HATCH_WEB_NETWORKS
+  this->networks_watch_();
+#endif
   if (this->off_) return;
-  // The button's window is for the Hatch's own network: back on the home Wi-Fi it is shut.
-  if (wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) this->window_.close();
+  // The button's window is for the Hatch's own network and for one that is not its home: on the home Wi-Fi it is shut.
+  const bool away = this->away();
+  if (!away && wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) this->window_.close();
 #ifdef USE_HATCH_WEB_SETUP
   if (this->setup_card_at_ != 0 && static_cast<int32_t>(millis() - this->setup_card_at_) >= 0) this->show_setup_cards_();
 #endif
@@ -151,10 +158,16 @@ void HatchWeb::loop() {
       const uint32_t now = millis();
       job->request.window = this->window_.is_open(now);
       this->window_.request(now);
+#ifdef USE_HATCH_WEB_NETWORKS
+      this->search_.request(now);
+#endif
 #ifdef USE_HATCH_WEB_TRAVEL
       // In travel mode the Hatch's own network stays open five minutes from the last thing a phone on it asked.
       this->travel_.request(now);
 #endif
+    } else if (away) {
+      // Anyone on that network can ask, so asking does not keep it open there.
+      job->request.window = this->window_.is_open(millis());
     }
     if (this->listing_ == nullptr || job->state.load() == 0) job->reply = this->api_.handle(job->request);
     if (job->reply.pending && job->state.load() == 0) {

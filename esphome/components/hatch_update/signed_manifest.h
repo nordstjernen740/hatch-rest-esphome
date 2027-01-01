@@ -390,6 +390,7 @@ constexpr const char *NOT_FETCHED_TEXT = "The update could not be fetched";
 constexpr const char *UNCHECKED_TEXT = "Updates are not signature-checked";
 constexpr const char *OTHER_CHANNEL_TEXT = "This update is signed for the other channel";
 constexpr const char *OLDER_TEXT = "That version is older than the one running";
+constexpr const char *AWAY_TEXT = "Updates are installed on the home Wi-Fi only";
 constexpr const char *ON_TRIAL_TEXT = "This version is still being checked";
 constexpr const char *CHANGED_TEXT = "The update changed: check again";
 

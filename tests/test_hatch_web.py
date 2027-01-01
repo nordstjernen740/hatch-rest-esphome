@@ -381,7 +381,7 @@ def test_a_firmware_on_trial_waits_while_travel_mode_keeps_the_network_off(tmp_p
     loop = src[src.index("void HatchFallback::loop()"):src.index("std::string HatchFallback::text()")]
     assert "judge(limits, up, this->held_ms_, this->held_, network" in loop and "start_forgiven(limits, up, this->held_)" in loop
     release = (ROOT / "esphome/hatch-release.yaml").read_text()
-    assert "id(firmware_fallback).set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken());" in release
+    assert "id(firmware_fallback).set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken() || id(hatch_web_page).search_waits());" in release
 
 
 def test_nothing_is_installed_over_a_firmware_on_trial():
@@ -429,18 +429,60 @@ def test_who_may_ask_what_decides_on_a_host(tmp_path):
     assert "access ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
 
 
+def test_several_networks_decide_on_a_host(tmp_path):
+    """Which networks are kept, when the Hatch looks for them while a phone is on its own, and which packets an away
+    network gets through (networks.h)."""
+    exe = tmp_path / "networks_test"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "esphome/components/hatch_web"),
+                    str(ROOT / "tests/host/hatch_web/networks_test.cpp"), "-o", str(exe)], check=True)
+    assert "networks ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+
+
+def test_several_networks_on_the_hatch():
+    """What networks.h cannot show: that home stays where older firmware finds it, that nothing says a password, and
+    that the ports and the updates are really shut away from home."""
+    web = ROOT / "esphome/components/hatch_web"
+    nets, guard = (web / "hatch_web_networks.cpp").read_text(), (web / "port_guard.cpp").read_text()
+    save = nets[nets.index("bool HatchWeb::networks_save_("):nets.index("bool HatchWeb::networks_off_(")]
+    assert save.index("NETWORKS_KEY") < save.index("ESPHOME_WIFI_KEY")   # a power cut in between costs no home
+    early = nets[nets.index("void HatchWeb::networks_early("):nets.index("void HatchWeb::networks_give_(")]
+    assert early.index("!this->nets_.several()) return;") < early.index("this->networks_give_(wifi);")   # one network: ESPHome's own way
+    for line in nets.splitlines():
+        if "ESP_LOG" in line:
+            assert "ssid" not in line and "password" not in line, line
+    for name in ("api_state.cpp", "api_types.h"):
+        kept = (web / name).read_text()
+        assert "NetKept" not in kept or "password" not in kept[kept.index("struct NetKept"):kept.index("struct UpdateNow")].split("};")[0]
+    # Every packet passes the guard, and only the joined network's are looked at.
+    assert "-Wl,--wrap=ip4_input" in (web / "__init__.py").read_text() and "__wrap_ip4_input" in guard and "inp->name[0] == 's'" in guard
+    # IPv6, which would go past it, is not in any of these builds.
+    assert not [f.name for f in (ROOT / "esphome").glob("*.yaml") if "enable_ipv6: true" in f.read_text()]
+    release = (ROOT / "esphome/hatch-release.yaml").read_text()
+    assert "id(firmware_update).set_away(id(hatch_web_page).away());" in release and "if (id(hatch_web_page).away()) return;" in release
+    assert "if (!id(hatch_web_page).away()) id(hatch_web_page).start_over();" in release
+    update = (ROOT / "esphome/components/hatch_update/hatch_update.cpp").read_text()
+    perform = update[update.index("void HatchUpdate::perform(bool force) {"):]
+    assert perform.index("if (this->away_)") < perform.index("this->start_(true, force)")
+    forget = (web / "hatch_web_device.cpp").read_text()
+    assert "!this->browser_password_enabled() || this->away()) return false;" in forget
+
+
 def test_the_hatchs_own_network_and_the_host_line_on_the_hatch():
     """What access.h cannot show: that the Hatch feeds it the real button, the real network and the real Host line."""
     src = web_source()
     head = (ROOT / "esphome/components/hatch_web/hatch_web.h").read_text() + (ROOT / "esphome/components/hatch_web/hatch_web_kept.h").read_text()
     loop = src[src.index("void HatchWeb::loop()"):src.index("// ---------- the web server's task")]
     # The window is read and kept open where the request is answered (the main loop), only for the Hatch's own
-    # network, and shut once the Hatch is back on its home Wi-Fi.
+    # network, and shut once the Hatch is back on its home Wi-Fi. Away it is read too, and no request keeps it open.
     job = loop[loop.index("if (job->request.setup) {"):loop.index("job->reply = this->api_.handle(job->request);")]
     assert job.index("job->request.window = this->window_.is_open(now);") < job.index("this->window_.request(now);")
-    assert "is_connected()) this->window_.close();" in loop
-    # Only the button opens it: two presses (open_setup), or travel mode's press for the page.
-    assert src.count("this->window_.open(") == 2
+    assert "if (!away && wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) this->window_.close();" in loop
+    assert job.index("} else if (away) {") < job.index("job->request.window = this->window_.is_open(millis());") and job.count("window_.request(") == 1
+    # Which network it is on is known before any request is answered, on a start with the page off too.
+    assert loop.index("this->networks_watch_();") < loop.index("if (this->off_) return;") < loop.index("this->away()")
+    # Only the button opens it: two presses (open_setup: on the Hatch's own network, or away), or travel mode's press
+    # for the page.
+    assert src.count("this->window_.open(") == 3
     opened = src[src.index("void HatchWeb::open_setup()"):src.index("bool HatchWeb::set_wifi(")]
     page = src[src.index("case travel::Act::SHOW_PAGE: {"):src.index("case travel::Act::SAY_ON:")]
     assert "this->window_.open(millis());" in opened and "this->window_.open(millis());" in page

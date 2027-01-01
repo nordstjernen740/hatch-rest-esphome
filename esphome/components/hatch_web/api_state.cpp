@@ -19,7 +19,7 @@ Reply Api::about_(const access::Where &where) {
   // told only where it is to be had.
   if (const auto pw = dev_.update_password(); !pw.empty()) {
     if (access::tells_update_password(where)) doc["update_password"] = pw;
-    else if (!where.on_ap) doc["update_password_in_ha"] = true;
+    else if (!where.on_ap && !where.away) doc["update_password_in_ha"] = true;
   }
   // What the Hatch will take, so the page can say so before it asks and keeps no numbers of its own (web_limits.h,
   // sd_cache/recordings.h).
@@ -110,10 +110,27 @@ Reply Api::state_(const access::Where &where) {
   doc["has_wifi"] = where.has_wifi;
   // Over its own network a Hatch that has a home Wi-Fi shows what is on and takes nothing until its bottom button
   // has been pressed (access.h).
-  if (access::gate(0, where) == access::Gate::PRESS_BUTTON) doc["needs_button"] = true;
+  const bool closed = access::gate(0, where) == access::Gate::PRESS_BUTTON;
+  if (closed) doc["needs_button"] = true;
+  if (where.away) doc["away"] = true;
+  // The networks it keeps, by name, for whoever may change them. Their passwords are told to nobody.
+  if (const int most = dev_.networks_max(); most > 0 && where.has_wifi && !closed) {
+    doc["nets_max"] = most;
+    auto kept = doc["nets"].to<JsonArray>();
+    for (const auto &n : dev_.networks()) {
+      auto o = kept.add<JsonObject>();
+      o["ssid"] = n.ssid;
+      if (n.home) o["home"] = true;
+      if (n.now) o["now"] = true;
+      if (!n.tried) o["untried"] = true;
+      if (n.wrong) o["wrong"] = true;
+    }
+    if (const std::string trying = dev_.joining(); !trying.empty()) doc["joining"] = trying;
+  }
   if (setup) {
     const std::string failed = dev_.join_failed();
     if (!failed.empty()) doc["join_failed"] = failed;
+    if (!failed.empty() && dev_.join_wrong()) doc["join_wrong"] = true;
     auto seen = doc["networks"].to<JsonArray>();
     for (const auto &n : dev_.wifi_seen()) {
       auto o = seen.add<JsonObject>();
@@ -192,7 +209,7 @@ Reply Api::state_(const access::Where &where) {
   health["reconnecting"] = hl.reconnecting;
   health["restart"] = hl.restart_reason;
   if (hl.starts >= 0) health["starts"] = hl.starts;
-  if (const auto up = dev_.update_now(); up.supported && !setup) {
+  if (const auto up = dev_.update_now(); up.supported && !setup && !where.away) {
     auto u = doc["update"].to<JsonObject>();
     u["current"] = up.current;
     u["latest"] = up.latest;

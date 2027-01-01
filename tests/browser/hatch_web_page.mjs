@@ -515,6 +515,37 @@ await section('a Hatch that has a home Wi-Fi, reached over its own network: noth
   ok(!/Press the bottom button/.test(await txt()) && await p.getByRole('heading', { name: 'Set up your Hatch' }).isVisible(), 'once the button is pressed, the page is there');
   await simSet('window?on=0'); await simSet('own?on=0');
 });
+await section('several networks: the list, adding, another home, away, and a wrong password over its own network', async () => {
+  const post = (body) => fetch(base + '/api/do', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const wifi = async () => { await p.reload({ waitUntil: 'networkidle' }); await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="wifi"]'); };
+  await wifi();
+  ok(!/Another network/.test(await txt()), 'a Hatch that keeps one network shows no list');
+  await simSet('nets?on=1'); await wifi();
+  ok(/home-wifi\s*Home · In use/.test(await txt()) && /Lake Cabin\s*Saved/.test(await txt()), 'the list says which is home and which is in use', (await txt()).replace(/\n/g, ' ').slice(0, 300));
+  await tap('[data-a="net-add"]');
+  await p.locator('#add-net-form [name=ssid]').fill('Grandma'); await p.locator('#add-net-form [name=wifi]').fill('short');
+  await p.locator('#add-net-form button[type=submit]').click(); await settle(300);
+  ok(/8 to 63/.test(await p.locator('#net-status').innerText()), 'the Hatch says what is wrong with a password');
+  await p.locator('#add-net-form [name=wifi]').fill('example-only');
+  await p.locator('#add-net-form button[type=submit]').click(); await settle(500);
+  ok(/Grandma\s*Not tried yet/.test(await txt()) && !(await p.locator('#add-net-form').count()), 'one more is kept');
+  await tap('[data-a="net-del"][data-v="Grandma"]'); await tap('[data-a="ask-yes"]'); await settle(500);
+  ok(!/Grandma/.test(await txt()), 'and removed');
+  await simSet('away?on=1'); await look();
+  ok(/Press the bottom button twice/.test(await txt()) && /isn't its home/.test(await txt()) && (await post({ op: 'light', on: true })).status === 403, 'away the page asks for the button');
+  await simSet('window?on=1'); await wifi();
+  ok(/Lake Cabin\s*In use/.test(await txt()) && !(await p.locator('[data-a="net-home"]').count()) && !/Page password/.test(await txt()), 'after the press it is there, without what is for home only');
+  await tap('[data-a="set"][data-v=""]');
+  ok(!/Updates/.test(await txt()) && !/Start over/.test(await txt()), 'no updates and no starting over there');
+  await simSet('own?on=1'); await simSet('window?on=1'); await p.reload({ waitUntil: 'networkidle' }); await settle(500);
+  ok(await p.getByRole('heading', { name: 'Add a Wi-Fi network' }).isVisible() && !(await p.getByLabel('Name (optional)').count()), 'over its own network the set-up screen adds one');
+  await p.getByLabel('Wi-Fi name').fill('Hotel'); await p.getByLabel('Wi-Fi password').fill('wrong-password');
+  await p.getByRole('button', { name: 'Connect' }).click(); await settle(500); await look();
+  ok(/Connecting/.test(await txt()), 'it says the Hatch is trying');
+  await simSet('tried?on=0&wrong=1'); await look();
+  ok(/Couldn't join Hotel\. Check the password/.test((await txt()).replace(/\s+/g, ' ')) && await p.locator('#first-setup-form').isVisible(), 'and comes back to say that the password was wrong', (await txt()).replace(/\n/g, ' ').slice(0, 200));
+  await simSet('own?on=0'); await simSet('nets?on=0');
+});
 await section('the page is not loaded again by a browser that has it', async () => {
   const first = await fetch(base + '/');
   const again = await fetch(base + '/', { headers: { 'If-None-Match': first.headers.get('etag') } });

@@ -13,6 +13,10 @@
 //   - Its firmware's updates are never to be had over its own network, and a Hatch that has a home Wi-Fi does not
 //     start over, change its page password or take files there either.
 //   - A page password, where one is set, is asked for on both networks before any of this.
+//   - A Hatch can keep other networks beside its home Wi-Fi (networks.h). On one of those, "away", strangers may be
+//     on the network too. What is on is shown there, and everything else is for whoever pressed the bottom button
+//     twice (the window, here WINDOW_MS from the press and no longer) or signed in with the page password. Its
+//     updates, starting over, its page password, files, and which network is home are for home only.
 //   - Installing a firmware older than the one running is for someone the Hatch has reason to take for its owner,
 //     and only at home: Home Assistant's own connection (the holder of its key), or a page that signed in with a
 //     page password. A page nobody set a password for is anyone on the home network.
@@ -31,6 +35,7 @@ enum Flag : uint8_t {
   AP_ONLY = 2,    // only over the Hatch's own network
   HOME_ONLY = 4,  // never over the Hatch's own network
   OWNER = 8,      // over the Hatch's own network only while the Hatch has no home Wi-Fi
+  NOT_AWAY = 16,  // at home or over the Hatch's own network, never on another network it has joined
 };
 
 struct Where {
@@ -40,25 +45,30 @@ struct Where {
   bool window{false};       // the bottom button's window is open
   bool trusted{false};      // Home Assistant's own connection, or signed in with a page password
   bool home_assistant{false};  // Home Assistant's own connection: not a page at all
+  bool away{false};         // the request came over a network the Hatch has joined that is not its home
 };
 // A Hatch somebody has set up: what is on it is theirs.
 constexpr bool owned(const Where &w) { return w.has_wifi && !w.first_login; }
 // A request that Home Assistant makes over its own connection to the Hatch (the actions hatch_request and
 // hatch_items). That connection is on the home network and whoever holds it already switches the Hatch's light and
 // sound and can make it forget the page's password: it is taken as a signed-in page at home. What only the Hatch's
-// own network may ask (AP_ONLY) stays refused.
-constexpr Where from_home_assistant(bool has_wifi) { return Where{false, false, has_wifi, false, true, true}; }
+// own network may ask (AP_ONLY) stays refused, and away it can do no more than a page signed in there.
+constexpr Where from_home_assistant(bool has_wifi, bool away = false) { return Where{false, false, has_wifi, false, true, true, away}; }
 // Whether a firmware older than the running one may be asked for.
-constexpr bool owner_at_home(const Where &w) { return w.trusted && !w.on_ap; }
+constexpr bool owner_at_home(const Where &w) { return w.trusted && !w.on_ap && !w.away; }
 constexpr bool may_install_older(const Where &w) { return owner_at_home(w); }
 // Whether this unit's update password is told: to no page, whatever it signed in with.
-constexpr bool tells_update_password(const Where &w) { return w.home_assistant && w.trusted && !w.on_ap; }
+constexpr bool tells_update_password(const Where &w) { return w.home_assistant && w.trusted && !w.on_ap && !w.away; }
 
 enum class Gate : uint8_t { OPEN, PASSWORD_FIRST, JOIN_AP, HOME_NETWORK, PRESS_BUTTON };
 
 constexpr Gate gate(uint8_t flags, const Where &w) {
   if (w.first_login && !(flags & EARLY)) return Gate::PASSWORD_FIRST;
   if ((flags & AP_ONLY) && !w.on_ap) return Gate::JOIN_AP;
+  if (!w.on_ap && w.away) {
+    if (flags & (HOME_ONLY | OWNER | NOT_AWAY)) return Gate::HOME_NETWORK;
+    return w.window || w.trusted ? Gate::OPEN : Gate::PRESS_BUTTON;
+  }
   if (!w.on_ap) return Gate::OPEN;
   if (flags & HOME_ONLY) return Gate::HOME_NETWORK;
   if (!owned(w)) return Gate::OPEN;

@@ -1,10 +1,10 @@
 function render() {
   if (dragging || (down && Date.now() - downAt < 4000)) { waiting = true; return; }
   waiting = false;
-  // On the Hatch's own Wi-Fi, a Hatch that has a home Wi-Fi takes nothing until its bottom button is pressed.
+  // On the Hatch's own Wi-Fi, and on one that is not its home, it takes nothing until its bottom button is pressed.
   if (S.s?.needs_button && !S.setupDone) {
     put(".top", "");
-    put(".scroll", `<div class="hero"><span class="orb">${I.moon}</span><h2>${esc(S.s.label || S.s.name)}</h2><p>${S.s.travel?.on ? "Press the bottom button" : "Press the bottom button twice"}</p></div>`, "setup");
+    put(".scroll", `<div class="hero"><span class="orb">${I.moon}</span><h2>${esc(S.s.label || S.s.name)}</h2><p>${S.s.travel?.on ? "Press the bottom button" : "Press the bottom button twice"}</p>${S.s.away ? `<p>This isn't its home Wi-Fi.${S.s.has_password ? "" : " With a page password you can sign in instead."}</p>` : ""}</div>`, "setup");
     put("#foot", "");
     put("#over", S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : "");
     return;
@@ -12,7 +12,7 @@ function render() {
   // On the Hatch's own Wi-Fi: one screen for what it needs to get onto the home Wi-Fi, saved in one go.
   // (In travel mode the Hatch's own Wi-Fi is how the page is reached: it opens as it does at home.)
   if (S.setupDone || S.s?.first_login || (S.s?.setup && !S.skipSetup && !S.s.travel?.on)) {
-    const s = S.s || {}, nets = s.networks || [], first = !!s.first_login;
+    const s = S.s || {}, nets = s.networks || [], first = !!s.first_login, more = !!s.nets;   // more: it has a home Wi-Fi, this is another
     put(".top", "");
     const old = $("#first-setup-form"), kept = {};
     if (old) for (const el of old.elements) if (el.name) kept[el.name] = el.value;
@@ -24,22 +24,22 @@ function render() {
           <a class="primary" href="http://${esc(S.setupName)}.local/">${esc(S.setupName)}.local</a>
           <div class="links"><button data-a="copyaddr">${S.copied ? "Address copied" : "Copy address"}</button></div>
           ${S.copied ? "" : `<p class="addr">http://${esc(S.setupName)}.local/</p>`}
-          <p class="hint flat">The Hatch says when it is connected and shows its address on the clock. If it can't join, its own Wi-Fi comes back.</p></section>`
-      : `<div class="hero"><span class="orb">${I.moon}</span><h2>Set up your Hatch</h2></div>
-        ${s.join_failed ? `<div class="warn bad"><span>Couldn't join <strong>${esc(s.join_failed)}</strong>. Check the password.</span></div>` : ""}
+          <p class="hint flat">${S.tryNet ? "The Hatch shows its address on the clock when it is connected. If it can't join, its own Wi-Fi comes back and this page says so." : "The Hatch says when it is connected and shows its address on the clock. If it can't join, its own Wi-Fi comes back."}</p></section>`
+      : `<div class="hero"><span class="orb">${I.moon}</span><h2>${more ? "Add a Wi-Fi network" : "Set up your Hatch"}</h2></div>
+        ${s.join_failed ? `<div class="warn bad"><span>Couldn't join <strong>${esc(s.join_failed)}</strong>. ${more && !s.join_wrong ? "Is it in reach?" : "Check the password."}</span></div>` : ""}
         <form id="first-setup-form" autocomplete="off" novalidate>
           <input type="hidden" name="pick" value="${esc(S.pickNet)}">
           <h3 class="sec">Wi-Fi</h3>
           <section class="nets">${nets.map((n) => `<button type="button" class="net ${S.pickNet === n.ssid ? "sel" : ""}" data-a="picknet" data-v="${esc(n.ssid)}" aria-pressed="${S.pickNet === n.ssid}"><span>${esc(n.ssid)}</span>${n.secure ? I.lock : ""}${bars(n.rssi)}</button>`).join("")}
             <button type="button" class="net ${S.pickNet === "" ? "sel" : ""}" data-a="picknet" data-v="" aria-pressed="${S.pickNet === ""}"><span>${nets.length ? "Other network" : "Enter the network's name"}</span></button></section>
-          <label class="field" id="other-ssid" ${S.pickNet !== "" ? "hidden" : ""}>Home Wi-Fi name<input type="text" name="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+          <label class="field" id="other-ssid" ${S.pickNet !== "" ? "hidden" : ""}>${more ? "Wi-Fi name" : "Home Wi-Fi name"}<input type="text" name="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
           <label class="field">Wi-Fi password<span class="pw"><input type="${S.showPw ? "text" : "password"}" name="wifi" maxlength="63" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button type="button" class="eye" data-a="showpw" aria-label="Show the password" aria-pressed="${!!S.showPw}">${S.showPw ? "Hide" : "Show"}</button></span></label>
-          <label class="field">Name (optional)<input type="text" name="label" ${labelMax()} placeholder="Nursery"></label>
+          ${more ? "" : `<label class="field">Name (optional)<input type="text" name="label" ${labelMax()} placeholder="Nursery"></label>`}
           ${first ? `<label class="field">Password for this page<input type="text" name="password" minlength="8" maxlength="63" autocapitalize="none" autocorrect="off" spellcheck="false"></label>` : ""}
           <button class="primary" type="submit">Connect</button>
           <p class="hint" id="setup-status" role="status" data-own></p>
         </form>
-        <div class="links"><button data-a="rescan">Look again</button>${first ? "" : '<button data-a="skipsetup">Use without Wi-Fi</button>'}</div>`, "setup");
+        <div class="links"><button data-a="rescan">Look again</button>${first ? "" : `<button data-a="skipsetup">${more ? "Use it here" : "Use without Wi-Fi"}</button>`}</div>`, "setup");
     const form = $("#first-setup-form");
     if (form && old !== form) for (const el of form.elements) if (el.name && el.name !== "pick" && kept[el.name] != null) el.value = kept[el.name];
     put("#foot", "");

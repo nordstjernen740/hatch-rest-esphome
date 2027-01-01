@@ -36,9 +36,42 @@ Reply Api::op_first_setup_(const Ask &ask) {
   if (with_password && !dev_.set_browser_password(std::string(value.c_str(), value.size())))
     return fail("The Hatch could not save that password", 500);
   if (!label.empty()) dev_.set_label(label);
-  if (!dev_.set_wifi(ssid, password)) return fail("The Hatch is already switching networks", 409);
-  own_revision_++;
-  return ok();
+  const Reply given = give_network_(ask, ssid, password);
+  if (given.status == 200) own_revision_++;
+  return given;
+}
+// A network given over the Hatch's own. The first one a Hatch gets is its home Wi-Fi: it restarts onto it. Where it
+// has a home already and keeps more than one, this is one more of them, tried at once.
+Reply Api::give_network_(const Ask &ask, const std::string &ssid, const std::string &password) {
+  using namespace internal;
+  if (dev_.networks_max() > 0 && ask.where.has_wifi) {
+    const std::string why = dev_.network_add(ssid, password, true);
+    return why.empty() ? ok() : fail(why.c_str(), 409);
+  }
+  return dev_.set_wifi(ssid, password) ? ok() : fail("The Hatch is already switching networks", 409);
+}
+// One more network to keep, or another password for one that is kept. Over the Hatch's own network it is tried
+// first; over a network the Hatch is on it is kept as given, for when it is needed.
+Reply Api::op_wifi_add_(const Ask &ask) {
+  using namespace internal;
+  JsonDocument &doc = ask.doc;
+  const auto network = doc["ssid"].as<JsonString>(), key = doc["password"].as<JsonString>();
+  if (network.isNull() || key.isNull()) return fail("Enter the Wi-Fi's name and password");
+  const std::string ssid(network.c_str(), network.size()), password(key.c_str(), key.size());
+  if (const char *problem = access::wifi_problem(ssid, password)) return fail(problem);
+  if (ask.where.on_ap) return give_network_(ask, ssid, password);
+  const std::string why = dev_.network_add(ssid, password, false);
+  return why.empty() ? ok() : fail(why.c_str(), 409);
+}
+Reply Api::op_wifi_remove_(const Ask &ask) {
+  using namespace internal;
+  const std::string why = dev_.network_remove(ask.doc["ssid"] | "");
+  return why.empty() ? ok() : fail(why.c_str(), 409);
+}
+Reply Api::op_wifi_home_(const Ask &ask) {
+  using namespace internal;
+  const std::string why = dev_.network_home(ask.doc["ssid"] | "");
+  return why.empty() ? ok() : fail(why.c_str(), 409);
 }
 Reply Api::op_wifi_scan_(const Ask &) {
   using namespace internal;
@@ -56,7 +89,7 @@ Reply Api::op_wifi_setup_(const Ask &ask) {
   if (network.isNull() || key.isNull()) return fail("Enter your Wi-Fi name and password");
   const std::string ssid(network.c_str(), network.size()), password(key.c_str(), key.size());
   if (const char *problem = access::wifi_problem(ssid, password)) return fail(problem);
-  return dev_.set_wifi(ssid, password) ? ok() : fail("The Hatch is already switching networks", 409);
+  return give_network_(ask, ssid, password);
 }
 Reply Api::op_label_(const Ask &ask) {
   using namespace internal;

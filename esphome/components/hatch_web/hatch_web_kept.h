@@ -36,6 +36,8 @@ constexpr uint32_t STARTER_KEY = 0x48535231;  // HSR1
 // Where ESPHome's Wi-Fi keeps a network given while running, when the firmware has none of its own (its fixed key
 // for that case). Read for the home network's name; written over with something of another size to forget it.
 constexpr uint32_t ESPHOME_WIFI_KEY = 88491487UL;
+// The networks kept beside that one (networks.h: Extras). Firmware from before them does not read it.
+constexpr uint32_t NETWORKS_KEY = 0x484E5731;  // HNW1
 // Travel mode (travel.h): on or off, and whether leaving it by itself is armed.
 constexpr uint32_t TRAVEL_KEY = 0x48545631;  // HTV1
 struct TravelKept {

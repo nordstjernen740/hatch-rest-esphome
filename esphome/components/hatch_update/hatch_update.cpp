@@ -433,6 +433,7 @@ void HatchUpdate::check() {
 void HatchUpdate::perform(bool force) {
   if (this->speaker_paused_) return;
   if (this->job_ != nullptr) return;
+  if (this->away_) { this->refuse_(AWAY_TEXT); return; }
   // The one check every install passes, whoever asked: the page, Home Assistant's entity, the Hatch at night.
   // (The task makes it again, on the version the manifest names when the install reads it: updater.h.)
   switch (this->may_(this->update_info_.latest_version, force)) {

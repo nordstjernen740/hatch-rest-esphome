@@ -2,6 +2,7 @@
 // A pretend Hatch for the web page's API: it keeps what it is told in memory, the way the real one behaves as far as
 // the page can see. Used by api_test.cpp and by the simulator the page is tested against (sim_main.cpp).
 #include <chrono>
+#include "networks.h"
 #include "web_api.h"
 #include "zone_book.h"
 // The Api's own parts (.cpp on the Hatch, where each is built by itself): a test here is one file, so they are
@@ -123,7 +124,40 @@ class FakeDevice : public Device {
     log.emplace_back("browser password saved");
     return true;
   }
-  NetNow net() override { return NetNow{"home-wifi", "192.168.1.50", -57}; }
+  NetNow net() override { return NetNow{on_net.empty() ? "home-wifi" : on_net, "192.168.1.50", -57}; }
+  // More networks than one (networks.h), where `several` is set: the real list; what the radio would do is told.
+  bool several{false}, refused{false};
+  networks::List nets;
+  std::string on_net, trying, not_joined, given_password;
+  void keep_several() { several = true; nets.load("home-wifi", "example-only", nullptr); on_net = "home-wifi"; }
+  int networks_max() override { return several ? networks::MAX : 0; }
+  std::vector<NetKept> networks() override {
+    std::vector<NetKept> out;
+    for (int i = 0; i < nets.count(); i++) out.push_back({nets.at(i).ssid, i == 0, on_net == nets.at(i).ssid, nets.at(i).tried != 0, refused && i == 1});
+    return out;
+  }
+  std::string network_add(const std::string &ssid, const std::string &password, bool try_now) override {
+    if (!several) return "This Hatch keeps one network";
+    if (!try_now) return told("keep " + ssid, ssid == on_net ? networks::Change::IN_USE : nets.add(ssid, password, false));
+    if (const auto may = nets.may_add(ssid); may == networks::Change::FULL) return networks::text(may);
+    log.push_back("try " + ssid);
+    trying = ssid; given_password = password; not_joined.clear();
+    return "";
+  }
+  // What came of the try.
+  void tried(bool joined, bool wrong = false) {
+    if (joined) { if (nets.is_home(trying)) nets.home_password(given_password); else nets.add(trying, given_password, true); on_net = trying; setup_network = false; }
+    else { not_joined = trying; refused_try = wrong; }
+    trying.clear();
+  }
+  bool refused_try{false};
+  std::string told(const std::string &what, networks::Change c) { if (c == networks::Change::DONE) log.push_back(what); return networks::text(c); }
+  std::string network_remove(const std::string &ssid) override { if (!several) return "This Hatch keeps one network"; return told("remove " + ssid, ssid == on_net && !nets.is_home(ssid) ? networks::Change::IN_USE : nets.remove(ssid)); }
+  std::string network_home(const std::string &ssid) override { if (!several) return "This Hatch keeps one network"; return told("home " + ssid, nets.make_home(ssid)); }
+  std::string joining() override { return trying; }
+  std::string join_failed() override { return not_joined; }
+  bool join_wrong() override { return refused_try; }
+  bool away() override { return several && !setup_network && !on_net.empty() && !nets.is_home(on_net); }
   PowerNow power_now{87.0f, true, false, true};
   PowerNow power() override { return power_now; }
   // The lock as the controller keeps it: by hand, or by the rule unless someone unlocked past it.

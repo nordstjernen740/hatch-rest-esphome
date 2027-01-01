@@ -1105,6 +1105,75 @@ lines")", R"("a name that is far too long for a step's event")"})
     }
     std::printf("access: ok\n");
   }
+  {  // More than one network: the list, who may change it from where, and what an away network may do.
+    Rig r;
+    assert(r.get("/api/state")["nets"].isNull() && r.doc["away"].isNull());   // a build that keeps one
+    assert(r.refused(R"({"op":"wifi_add","ssid":"Cabin","password":"example-only"})", 409) && r.refused(R"({"op":"wifi_remove","ssid":"x"})", 409));
+    r.dev.keep_several();
+    const auto ask = [&](const char *body, bool own, bool window, bool signed_in = false) {
+      return r.api.handle(Request{true, "/api/do", "", body, own, UploadStep::NONE, 0, window, false, signed_in}).status;
+    };
+    const auto state = [&](bool own, bool window, bool signed_in = false) {
+      return r.api.handle(Request{false, "/api/state", "", "", own, UploadStep::NONE, 0, window, false, signed_in}).body;
+    };
+    assert(r.get("/api/state")["nets"].size() == 1 && r.doc["nets"][0]["home"] == true && r.doc["nets"][0]["now"] == true && r.doc["nets_max"] == 5);
+    // At home: kept as given, said to be untried; the one in use and home are not changed this way.
+    assert(r.ok(R"({"op":"wifi_add","ssid":"Cabin","password":"cabin-password"})") && r.dev.log.back() == "keep Cabin");
+    assert(r.get("/api/state")["nets"][1]["untried"] == true && r.doc["nets"][1]["home"].isNull());
+    assert(r.refused(R"({"op":"wifi_add","ssid":"Cabin","password":"short"})", 400) && r.refused(R"({"op":"wifi_add","ssid":"","password":"example-only"})", 400) && r.refused(R"({"op":"wifi_add","ssid":"Cabin"})", 400));
+    assert(r.refused(R"({"op":"wifi_add","ssid":"home-wifi","password":"example-only"})", 409) && r.refused(R"({"op":"wifi_remove","ssid":"home-wifi"})", 409) && r.refused(R"({"op":"wifi_remove"})", 409));
+    for (const char *n : {"B", "C", "D"}) assert(ask((std::string(R"({"op":"wifi_add","password":"","ssid":")") + n + "\"}").c_str(), false, false) == 200);
+    assert(r.refused(R"({"op":"wifi_add","ssid":"E","password":""})", 409) && r.ok(R"({"op":"wifi_remove","ssid":"B"})") && r.ok(R"({"op":"wifi_remove","ssid":"C"})"));
+    r.dev.refused = true;
+    assert(r.get("/api/state")["nets"][1]["wrong"] == true);
+    r.dev.refused = false;
+    // Over its own network: after the press, tried first. Home is never replaced there, and no restart is asked for.
+    r.dev.setup_network = true; r.dev.on_net.clear();
+    assert(state(true, false).find("\"nets\"") == std::string::npos && state(true, true).find("\"nets\"") != std::string::npos);   // the names: after the press
+    for (const char *op : {"wifi_add", "wifi_setup", "first_setup"}) {
+      const std::string body = std::string(R"({"op":")") + op + R"(","ssid":"Hotel","password":"hotel-password"})";
+      assert(ask(body.c_str(), true, false) == 403 && ask(body.c_str(), true, true) == 200 && r.dev.log.back() == "try Hotel" && r.dev.trying == "Hotel");
+      assert(state(true, true).find("\"joining\":\"Hotel\"") != std::string::npos);
+      r.dev.tried(false, true);
+      assert(state(true, true).find("\"join_failed\":\"Hotel\",\"join_wrong\":true") != std::string::npos && !r.dev.nets.keeps("Hotel") && r.dev.nets.is_home("home-wifi"));
+    }
+    assert(ask(R"({"op":"wifi_add","ssid":"Hotel","password":"hotel-password"})", true, true) == 200);
+    r.dev.tried(true);
+    // Away now.
+    assert(r.dev.away() && r.dev.nets.is_home("home-wifi") && r.dev.nets.keeps("Hotel"));
+    assert(state(false, false).find("\"away\":true") != std::string::npos && state(false, false).find("needs_button") != std::string::npos && state(false, false).find("\"nets\"") == std::string::npos);
+    r.dev.up.supported = true; r.dev.ota_pw = "abcdefgh12345678";
+    for (const bool window : {false, true}) for (const bool signed_in : {false, true}) {
+      const bool open = window || signed_in;
+      for (const char *body : {R"({"op":"light","on":true})", R"({"op":"restart"})", R"({"op":"wifi_add","ssid":"Next","password":"example-only"})", R"({"op":"wifi_remove","ssid":"Next"})"})
+        assert(ask(body, false, window, signed_in) == (open ? 200 : 403));
+      for (const char *body : {R"({"op":"wifi_home","ssid":"Hotel"})", R"({"op":"start_over"})", R"({"op":"browser_password","password":"example-password-1234"})", R"({"op":"browser_password_clear"})",
+                               R"({"op":"update_check"})", R"({"op":"update_install"})", R"({"op":"update_auto","on":true})", R"({"op":"update_early","on":true})", R"({"op":"update_address","url":""})", R"({"op":"wifi_scan"})"})
+        assert(ask(body, false, window, signed_in) == 403);
+      for (const char *path : {"/api/items", "/api/recent", "/api/about"})
+        assert(r.api.handle(Request{false, path, "", "", false, UploadStep::NONE, 0, window, false, signed_in}).status == (open ? 200 : 403));
+      assert(r.api.handle(Request{true, "/api/upload", "name=a.mp3", "", false, UploadStep::BEGIN, 5000, window, false, signed_in}).status == 403);
+      const std::string told = state(false, window, signed_in);
+      assert(told.find("\"update\"") == std::string::npos && told.find("-password") == std::string::npos && told.find("example-only") == std::string::npos);
+      assert(r.api.handle(Request{false, "/api/about", "", "", false, UploadStep::NONE, 0, window, false, signed_in}).body.find("update_password") == std::string::npos);
+    }
+    {  // Home Assistant's own connection there: as a page signed in, and never the update password.
+      JsonDocument reply;
+      const auto ha = [&](const char *body) { reply.clear(); r.api.ha_request(body, reply.to<JsonObject>()); return reply["status"].as<int>(); };
+      assert(ha(R"({"op":"vol","v":20})") == 200 && ha(R"({"op":"start_over"})") == 403 && ha(R"({"op":"update_install"})") == 403 && ha(R"({"op":"wifi_home","ssid":"Hotel"})") == 403);
+      assert(ha(R"({"op":"about"})") == 200 && reply["body"].as<std::string>().find("abcdefgh12345678") == std::string::npos);
+    }
+    assert(r.refused(R"({"op":"wifi_remove","ssid":"Hotel"})", 403) && ask(R"({"op":"wifi_remove","ssid":"Hotel"})", false, true) == 409);   // it is on it
+    // Another home: over the Hatch's own network after the press, or at home.
+    r.dev.setup_network = true; r.dev.on_net.clear();
+    assert(ask(R"({"op":"wifi_home","ssid":"Hotel"})", true, false) == 403 && ask(R"({"op":"wifi_home","ssid":"nobody"})", true, true) == 409);
+    assert(ask(R"({"op":"wifi_home","ssid":"Hotel"})", true, true) == 200 && r.dev.nets.is_home("Hotel") && r.dev.nets.keeps("home-wifi"));
+    // A Hatch with no home yet is given its first network as ever: a restart onto it.
+    Rig fresh;
+    fresh.dev.several = true; fresh.dev.wifi_kept = false;
+    assert(fresh.api.handle(Request{true, "/api/do", "", R"({"op":"first_setup","ssid":"Home","password":"example-only"})", true}).status == 200 && fresh.dev.log.back() == "wifi Home");
+    std::printf("networks: ok\n");
+  }
   {  // What stays as it is until the next start is asked once, not with the state.
     Rig r;
     r.dev.ota_pw = "abcdefgh12345678";

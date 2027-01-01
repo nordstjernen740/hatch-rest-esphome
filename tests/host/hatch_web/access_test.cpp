@@ -49,6 +49,20 @@ int main() {
   static_assert(gate(0, owned_open) == Gate::OPEN && gate(AP_ONLY, owned_open) == Gate::OPEN);
   static_assert(gate(OWNER, owned_ap) == Gate::HOME_NETWORK && gate(OWNER, owned_open) == Gate::HOME_NETWORK);
   static_assert(gate(HOME_ONLY, owned_ap) == Gate::HOME_NETWORK && gate(HOME_ONLY, owned_open) == Gate::HOME_NETWORK);
+  // Away: on a network the Hatch has joined that is not its home. Nothing without the press or the page's password;
+  // updates, starting over, files, the page's password and which network is home not even with both; set-up by its
+  // own network only. The update password is told to nobody there, Home Assistant's own connection neither.
+  {
+    constexpr Where stranger{false, false, true, false, false, false, true}, pressed{false, false, true, true, false, false, true},
+                    signed_in{false, false, true, false, true, false, true}, both{false, false, true, true, true, false, true};
+    static_assert(gate(0, stranger) == Gate::PRESS_BUTTON && gate(0, pressed) == Gate::OPEN && gate(0, signed_in) == Gate::OPEN && gate(0, both) == Gate::OPEN);
+    for (const Where &w : {stranger, pressed, signed_in, both, from_home_assistant(true, true)}) {
+      for (const uint8_t flag : {HOME_ONLY, OWNER, NOT_AWAY}) assert(gate(flag, w) == Gate::HOME_NETWORK && gate(EARLY | flag, w) == Gate::HOME_NETWORK);
+      assert(gate(AP_ONLY, w) == Gate::JOIN_AP && !tells_update_password(w) && !may_install_older(w));
+    }
+    static_assert(gate(0, from_home_assistant(true, true)) == Gate::OPEN);
+    static_assert(gate(NOT_AWAY, home) == Gate::OPEN && gate(NOT_AWAY, owned_open) == Gate::OPEN && gate(NOT_AWAY, owned_ap) == Gate::PRESS_BUTTON);
+  }
   // Before the page's first password is chosen: only the set-up screen's own requests, and those without a button
   // (such a build may have a network of its builder's inside it, so "has a home Wi-Fi" says nothing there).
   static_assert(gate(0, first_ap) == Gate::PASSWORD_FIRST && gate(0, first_home) == Gate::PASSWORD_FIRST);

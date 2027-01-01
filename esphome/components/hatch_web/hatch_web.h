@@ -16,6 +16,7 @@
 
 #include "boot_guard.h"
 #include "hatch_web_kept.h"
+#include "networks.h"
 #include "zone_clock.h"
 #include "web_api.h"
 #include "http_route.h"
@@ -197,6 +198,23 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   std::vector<WifiSeen> wifi_seen() override { return seen_; }
   void wifi_scan() override { scan_at_ = millis() | 1u; }
   std::string join_failed() override { return join_failed_; }
+#endif
+#ifdef USE_HATCH_WEB_NETWORKS
+  // More networks than the home Wi-Fi (networks.h; hatch_web_networks.cpp).
+  void networks_early(wifi::WiFiComponent *wifi);
+  int networks_max() override { return networks::MAX; }
+  std::vector<NetKept> networks() override;
+  std::string network_add(const std::string &ssid, const std::string &password, bool try_now) override;
+  std::string network_remove(const std::string &ssid) override;
+  std::string network_home(const std::string &ssid) override;
+  std::string joining() override;
+  bool join_wrong() override { return join_wrong_; }
+  bool away() override;
+  // The search for a network waits while a phone uses the Hatch's own, or a network given there is being tried:
+  // a firmware on trial is not judged by its network meanwhile.
+  bool search_waits() const { return search_.held() || search_.trying(); }
+#else
+  bool search_waits() const { return false; }
 #endif
   bool has_browser_password() override;
   bool clear_browser_password() override { return optional_password_ && forget_browser_password(); }
@@ -391,6 +409,25 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   // A spoken prompt (hatch-voice://<name>), only while nothing else is playing.
   // keep_volume: the volume goes back to what it was once the words are out (a Hatch in use, not one being set up).
   void say_(const char *name, bool by_button = false);
+#ifdef USE_HATCH_WEB_NETWORKS
+  networks::List nets_;
+  networks::Search search_;
+  networks::Network candidate_;   // given over the Hatch's own network, not joined yet
+  std::string joined_;            // the network the Hatch is on ("": none)
+  uint32_t joined_at_{0};
+  bool nets_give_{false};         // ESPHome's Wi-Fi has yet to be given the list as it is now
+  bool join_wrong_{false}, refused_listening_{false};
+  void networks_load_();
+  bool networks_save_(bool home_too);
+  void networks_give_(wifi::WiFiComponent *wifi);
+  bool networks_off_() const;
+  void networks_watch_();
+  void networks_search_();
+  std::string networks_changed_(networks::Change change, bool home_too);
+  // The short look around that the set-up page's list is made from (hatch_web_setup.cpp).
+  void look_();
+  bool looking_() const;
+#endif
   switch_::Switch *voice_switch_{nullptr};
   uint32_t volume_back_at_{0};
   float volume_back_{0};

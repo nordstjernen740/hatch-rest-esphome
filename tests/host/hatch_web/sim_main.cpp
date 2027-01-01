@@ -64,6 +64,11 @@ int main() {
       // "own" puts the page there, "window" presses the bottom button.
       else if (what == "own") { dev.setup_network = on; dev.wifi_kept = true; window = false; }
       else if (what == "window") window = on;
+      // A Hatch that keeps several networks: "nets" makes it one, "away" puts it on one that is not its home
+      // ("window" presses the button there too), "tried" says what came of the network given over its own Wi-Fi.
+      else if (what == "nets") { dev.several = on; if (on) { dev.keep_several(); dev.nets.add("Lake Cabin", "example-only", true); } dev.on_net = "home-wifi"; window = false; }
+      else if (what == "away") { dev.on_net = on ? "Lake Cabin" : "home-wifi"; dev.setup_network = false; window = false; }
+      else if (what == "tried") dev.tried(on, internal::query_value(query, "wrong") == "1");
       // Music from another app: /__sim/music?title=...&artist=... (no title: it plays without naming the track).
       else if (what == "music") {
         dev.sound_now.state = on ? Playing::PLAYING : Playing::IDLE; dev.sound_now.uri.clear(); dev.sound_now.position = -1; dev.sound_now.duration = 0;

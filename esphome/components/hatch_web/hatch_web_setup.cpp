@@ -74,6 +74,9 @@ void HatchWeb::setup_loop_() {
   }
   if (step == scan::Step::RESULT) this->scan_networks_();
   if (step == scan::Step::GAVE_UP) radio_scan::cancel();
+#ifdef USE_HATCH_WEB_NETWORKS
+  this->networks_search_();
+#endif
   if (step == scan::Step::RESULT || step == scan::Step::GAVE_UP) {
     // The first look around of a start is followed by the spoken way in.
     // Only a Hatch with no home Wi-Fi kept: one that has merely lost its Wi-Fi for a while (a router restarting at
@@ -126,6 +129,10 @@ void HatchWeb::setup_loop_() {
     }
   }
 }
+#ifdef USE_HATCH_WEB_NETWORKS
+void HatchWeb::look_() { if (setup_scan.idle()) setup_scan.want(millis()); }
+bool HatchWeb::looking_() const { return setup_scan.running(); }
+#endif
 void HatchWeb::answer_names_() {
   auto *wifi = wifi::global_wifi_component;
   const bool wanted = wifi != nullptr && wifi->is_ap_active() && !wifi->is_connected();
@@ -184,6 +191,11 @@ void HatchWeb::scan_networks_() {
   uint16_t count = 0;
   const auto *records = radio_scan::take(count);
   std::vector<WifiSeen> seen;
+#ifdef USE_HATCH_WEB_NETWORKS
+  bool kept = false;
+  for (uint16_t i = 0; i < count; i++) kept = kept || this->nets_.keeps(reinterpret_cast<const char *>(records[i].ssid));
+  this->search_.looked(kept);
+#endif
   for (uint16_t i = 0; i < count; i++) {
     const std::string ssid(reinterpret_cast<const char *>(records[i].ssid));
     if (ssid.empty()) continue;
@@ -236,6 +248,15 @@ void HatchWeb::show_setup_cards_() {
 }
 #endif
 void HatchWeb::open_setup() {
+#ifdef USE_HATCH_WEB_NETWORKS
+  // On a network that is not its home: the same two presses, for the page there (in Bluetooth mode without a word).
+  if (!this->off_ && !this->is_failed() && this->away()) {
+    this->window_.open(millis());
+    if (!this->radio_taken_) this->say_("changes_on", true);
+    this->show_address();
+    return;
+  }
+#endif
   if (this->radio_taken_) return;
 #ifdef USE_HATCH_WEB_TRAVEL
   // In travel mode the bottom button's presses belong to travel mode (one opens the page's network).
@@ -251,6 +272,9 @@ void HatchWeb::open_setup() {
       if (!this->has_wifi()) this->say_("ready");
       else this->say_("changes_on", true);
       this->window_.open(millis());
+#ifdef USE_HATCH_WEB_NETWORKS
+      this->search_.invite(millis());
+#endif
       char text[network::IP_ADDRESS_BUFFER_SIZE];
       ip.str_to(text);
       // With its own password, the clock says that first, one card at a time (a scroll of eight digits is too fast
