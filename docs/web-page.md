@@ -159,6 +159,43 @@ A Hatch with no home Wi-Fi yet is set up there with nothing held back but the fi
 
 For a house build with a fixed password, set `hatch_web.password` to a unique 16-63 character secret.
 
+### More than one Wi-Fi
+
+The release image keeps up to five networks (`hatch_web/networks.h`). The one given at the set-up is **home**; the
+others are for a trip. Settings, Wi-Fi lists them, says which is home and which is in use, and adds, removes, or makes
+another one home. Passwords go in and are never shown or logged.
+
+- **Which it joins.** At a start and after a loss: home when it is seen, else the strongest of the others it sees. It
+  stays on the one it joined until that is lost or it restarts. With none in sight it opens its own network.
+- **Adding over a network it is on:** kept as given, "Not tried yet" until it has been joined. A password the network
+  refused three times in a row is said in the list.
+- **Adding over its own network**, after the two presses: tried at once, without a restart; the sound goes on. Joined,
+  it is kept. Not joined (75 seconds, sooner for a wrong password), it is dropped, the Hatch's own network comes back
+  and the page says why. Home stays as it was. Giving home's own name there gives home a new password, kept only once
+  it has worked.
+- **A phone on the Hatch's own network is not thrown off.** With a second network kept, or for the 5 minutes after the
+  two presses, the search stops while a phone is there; the Hatch takes one short look every 30 seconds instead. When
+  it sees a network it keeps it joins, once the page has been quiet for a minute (or in use for half an hour). A
+  network that hides its name is tried every 10 minutes.
+- **Requests:** `{"op":"wifi_add","ssid":"...","password":"..."}`, `{"op":"wifi_remove","ssid":"..."}`,
+  `{"op":"wifi_home","ssid":"..."}`; `GET /api/state` has `nets`, `away` and, during a try, `joining`.
+- **Older firmware** finds home where it always was and does not see the others; they are there again after an update.
+- **Travel mode** (Rest+) looks for home only.
+
+**Away is not home.** On a network that is not home, strangers may be there too:
+
+| | |
+|---|---|
+| Reading what is on | always |
+| Everything else the page does | after two presses of the bottom button (5 minutes from the press, requests do not extend it), or signed in with the page password |
+| Never | firmware requests and installs, start over, the page password, recordings, which network is home |
+| Home Assistant's connection (ESPHome API) | shut, but for those 5 minutes, and then only on a Hatch that has an API key: one without takes a key from anybody |
+| Sendspin | shut, but for those 5 minutes |
+| ESPHome's own updates (port 3232), any other TCP port | shut |
+
+The ports are shut where packets reach the network code (`port_guard.cpp`), on the joined network only, until the Hatch
+knows it is home. Bluetooth does not depend on the Wi-Fi: it is switched on at the Hatch or from Home Assistant.
+
 ## With Home Assistant
 
 The page works the same with Home Assistant connected, the touch ring and schedules included; the timezone is Home
@@ -199,6 +236,9 @@ Two sensors say what the Hatch is doing with them:
 - **A Wi-Fi entered on the set-up page replaces the ones built in** (`save_wifi_sta` -> `set_sta`: ESPHome uses
   only the saved network). A new build of a config with networks built in drops the saved one (it is kept under
   the build's config hash): update such a unit near a network its new build knows.
+- **Home is known by its name.** A network with a password is joined with WPA2 or better only, so another one with
+  home's name is not joined without its password. If home has no password, any open network of that name is home.
+- **Away, the page's sign-in goes over plain http** on a network with strangers: the two presses are the safer way.
 - **A request that changes something must call its body `application/json`** at the start of the content type.
 
 ## If it ever keeps the Hatch from starting
@@ -238,6 +278,7 @@ what it decides.
 |---|---|
 | `esphome/components/hatch_web/web_limits.h` | how long and of what a page password, a Wi-Fi name and password, a name and an update address may be, and what is said when they are not. The page is told them in `GET /api/about` (`limits`, with the largest recording and the kinds taken from `sd_cache/recordings.h`) and keeps no copy |
 | `esphome/components/hatch_web/access.h` | who may ask for what: the Host check, the sign-in, the Hatch's own network and the button's window |
+| `esphome/components/hatch_web/networks.h`, `hatch_web_networks.cpp`, `port_guard.{h,cpp}` | the networks it keeps: the list, when it looks, which ports an away network reaches (all decided in `networks.h`); what is done to ESPHome's Wi-Fi; the filter in front of lwIP's `ip4_input` |
 | `esphome/components/hatch_web/web_api.h`, `api*.cpp`, `api_types.h`, `api_json.h` | requests and answers over a `Device` interface (`api.cpp`: which request is answered by what and who may make it; `api_state.cpp`: what the page reads; `api_ops_*.cpp`: the changes, by subject): `GET /api/about` (name, firmware, limits; the update password never to the page, only to Home Assistant through `{"op":"about"}`; a Hatch without Home Assistant updates through its own Update button), `GET /api/state`, `GET /api/items`, `GET /api/library?dir=&offset=`, `GET /api/recent`, `POST /api/do {"op": ...}`, `POST /api/upload?name=` (a recording, written to the card as it arrives) |
 | `esphome/components/hatch_web/hatch_web.{h,cpp}`, `hatch_web_*.cpp`, `hatch_web_kept.h` | the `Device` on the hardware and the link to ESPHome's web server (`hatch_web.cpp`: start and main loop; `_http`: the web server's task; `_device`: the `Device`; `_setup`: the Hatch's own Wi-Fi and the first set-up; `_travel`: travel mode; `hatch_web_kept.h`: what is kept through restarts). Requests are answered in the main loop. While ESPHome's Wi-Fi set-up page is up, this page stands aside |
 | `esphome/components/hatch_plus/ring_model.h` | the touch ring and schedules as editable lists; `HatchPlus::replace_stores()` puts both back at once. Ring items in slots 0 and up, schedules from slot 9 down |

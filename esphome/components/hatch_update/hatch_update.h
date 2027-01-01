@@ -61,6 +61,8 @@ class HatchUpdate : public update::UpdateEntity,
   // running. Home Assistant's entity and the Hatch itself never say so (they ask with false).
   bool speaker_paused_{false};
   void pause_for_speaker() { speaker_paused_ = true; look_wanted_ = false; }
+  // On a network that is not the Hatch's home nothing is installed, whoever asks (hatch_web/access.h).
+  void set_away(bool away) { away_ = away; }
   void perform(bool force) override;
   void check() override;
   // The Hatch's own update in the night, called every half minute of the hour it is allowed (with a clock that is
@@ -111,6 +113,7 @@ class HatchUpdate : public update::UpdateEntity,
   uint32_t shown_progress_at_{0};
   int shown_percent_{-1};
   bool look_wanted_{true};
+  bool away_{false};
   uint8_t retries_{0};
 };
 

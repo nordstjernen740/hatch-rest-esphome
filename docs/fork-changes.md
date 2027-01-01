@@ -31,6 +31,7 @@ Compared with Hatch's own firmware on a Rest or Rest+ (2nd gen).
 | Status lights (Rest) | Wi-Fi and lock. |
 | Travel mode (Rest+) | Wi-Fi off away from home, the page on a button press, back by itself at home. |
 | Its own network | Once it has a Wi-Fi, changes over the Hatch's own network need two presses of the bottom button; updates, start over, the page password and recordings only over the home Wi-Fi. |
+| Several Wi-Fi networks | Home and up to four more, for trips. Away from home, changes need two presses or the page password, and updates stay home. |
 | Night-light button | Its color and brightness are yours to set. |
 | Home Assistant | An ESPHome device; a [dashboard card](https://github.com/redi2001/hatch-rest-card) that keeps the touch ring and schedules on the Hatch; blueprints for the buttons. |
 | Music | A media player for Home Assistant and Music Assistant: Spotify, AirPlay, web radio. Web sounds can be kept on the card. |
@@ -45,6 +46,7 @@ How it is built: [config guide](rest-plus-2-esphome.md), [the page](web-page.md)
 
 | Version | Changes |
 |---|---|
+| 2026.12.72.2 | **Several Wi-Fi networks:** the Hatch keeps up to five. The one it has becomes its home by itself; Settings, Wi-Fi adds the others. On a network that is not home the page takes changes only after two presses of the bottom button or with the page password, its other ports are shut, and nothing is installed. [More](web-page.md#more-than-one-wi-fi) |
 | 2026.12.71 | **Bluetooth speaker** keeps the page and Home Assistant available over Wi-Fi. Switch modes with the Bluetooth Speaker button in Home Assistant or three quick presses of the bottom button when unlocked. Each switch restarts the Hatch. After 30 minutes without Bluetooth audio it returns to normal. Sendspin and firmware updates pause in speaker mode. **Playback and Wi-Fi** improve FLAC startup and recovery after interruptions, use less memory for sound lists and retry a weak first access point scan at startup. |
 | 2026.12.41 | First release. |
 | 2026.12.48 | The original firmware's saved settings are left alone (up to 2026.12.41 they were erased at every start). A restart waits for the bottom button to be let go. The page keeps answering right after a restart with Home Assistant, Music Assistant and a browser connected. Light effects Aurora, Sunset and Twinkle; "With the sound" follows quiet stories too and is the one sound effect; an effect tapped again is off. The page redrawn: what is on now in the top row of every screen, Light as three cards (Color, Effect, Clock), one slider design, the timer on one line, Settings as a list of groups, a 24-hour switch, the clock's own text, early updates as a switch. The battery shows its level on its icon and About says how long a full charge is away. The sound list is read by itself. `/api/stock` hands over the favorites file the original app kept on the card. Bluetooth-speaker mode as a build of its own (`hatch-release-bluetooth.yaml`). |

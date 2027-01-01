@@ -9,6 +9,7 @@ from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
 import esphome.config_validation as cv
 import esphome.final_validate as fv
 from esphome.const import CONF_ID
+from esphome.core import CORE
 from voluptuous import Match
 
 CODEOWNERS = []
@@ -80,6 +81,7 @@ CONFIG_SCHEMA = cv.Schema({
     # "generated": each unit makes its own set-up Wi-Fi password at its first start (8 digits, kept on the unit) and
     # scrolls it on its clock when the set-up is opened with the button: an image built once can go to anyone. The
     # fallback AP's password in the config is then only used should that fail.
+    cv.GenerateID("networks_wifi_id"): cv.use_id(wifi.WiFiComponent),
     cv.Optional(CONF_SETUP_AP_PASSWORD, default="fixed"): cv.one_of("fixed", "generated", lower=True),
     # An ESPHome OTA whose password each unit makes for itself at its first start (16 letters and digits, kept on the
     # unit, shown on its page after sign-in): with a key Home Assistant gives at runtime, uploads without that key
@@ -171,6 +173,14 @@ async def to_code(config):
         cg.add_define("USE_WEBSERVER_AUTH_DIGEST")
     if config[CONF_SETUP_AP]:
         cg.add_define("USE_HATCH_WEB_SETUP")
+        # A Hatch that is given its Wi-Fi on its page can keep several (networks.h). (A build with networks of its
+        # own, or without an access point, is ESPHome's to run as its config says.)
+        own = CORE.config["wifi"]
+        if "ap" in own and not own.get("networks"):
+            cg.add_define("USE_HATCH_WEB_NETWORKS")
+            cg.add_build_flag("-Wl,--wrap=ip4_input")   # port_guard.cpp
+            # In the generated set-up code, so before any component (the Wi-Fi among them) is set up.
+            cg.add(var.networks_early(await cg.get_variable(config["networks_wifi_id"])))
         if config["join_stock_wifi"]:
             cg.add_define("USE_HATCH_WEB_STOCK_WIFI")
             await cg.register_component(cg.new_Pvariable(config["stock_wifi_id"]), {})

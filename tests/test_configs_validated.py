@@ -388,5 +388,5 @@ def test_the_bluetooth_build_is_the_release_image_with_the_speaker_mode_on_top(b
     assert mode["buffer_size"] == 131072
     assert "hatch_stream" in release and "hatch_stream" in bluetooth
     everything = lambdas(bluetooth)
-    assert "set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken())" in everything
+    assert "set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken() || id(hatch_web_page).search_waits())" in everything
     assert "id(hatch_web_page).travel() || id(hatch_web_page).radio_taken()) return;" in everything

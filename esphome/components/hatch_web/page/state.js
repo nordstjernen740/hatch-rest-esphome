@@ -67,7 +67,7 @@ const itemGuess = (x, fav) => both(lightGuess(x.on ? { on: true, rgbw: x.rgbw, b
 const listGuess = (change) => { let was; return { now: () => { if (S.items) { was = JSON.stringify(S.items); change(S.items); } }, undo: () => { if (was && S.items) S.items = JSON.parse(was); } }; };
 async function poll() {
   // (While a recording goes up the Hatch answers nothing else: it takes one request at a time.)
-  if (S.passwordBusy || S.passwordSaved || S.setupDone || S.up) return;
+  if (S.passwordBusy || S.passwordSaved || (S.setupDone && !S.tryNet) || S.up) return;
   const n = ++polls;
   try {
     const s = await get("/api/state");
@@ -76,6 +76,7 @@ async function poll() {
     polled = n;
     const rev = S.s ? S.s.rev : -1;
     S.real = s; S.s = lay(s); S.at = Date.now(); S.offline = false;
+    if (S.tryNet && !s.joining && (!s.setup || s.join_failed === S.tryNet)) S.setupDone = S.tryNet = "";
     // Play opens on what is on: the sound when one plays, else the light when it is lit, else the sounds.
     if (!S.lib) S.lib = s.sound.state !== "idle" ? "sound" : s.light.on ? "light" : "sound";
     // What is kept on the Hatch, and what stays as it is until its next start: read once, and again when "rev" changes.

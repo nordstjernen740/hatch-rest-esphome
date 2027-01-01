@@ -107,6 +107,11 @@ struct WifiSeen {
   int rssi{0};
   bool secure{true};
 };
+// A network the Hatch keeps (networks.h), as the page is told it: never its password.
+struct NetKept {
+  std::string ssid;
+  bool home{false}, now{false}, tried{true}, wrong{false};   // wrong: it refused the password kept for it
+};
 struct UpdateNow {
   bool supported{false};
   std::string current, latest;
@@ -273,6 +278,19 @@ class Device {
   virtual std::vector<WifiSeen> wifi_seen() { return {}; }
   virtual void wifi_scan() {}
   virtual std::string join_failed() { return ""; }
+  // More networks than the home Wi-Fi (networks.h), where the build has them. networks_max(): how many, 0 where it
+  // keeps the one. The changes answer "" or what to tell the person. network_add(): `try_now`, over the Hatch's own
+  // network: it is joined first and kept only if that works (joining() names it meanwhile; join_failed() and
+  // join_wrong(), whether it was the password, tell what became of it). Else it is kept as it is given.
+  virtual int networks_max() { return 0; }
+  virtual std::vector<NetKept> networks() { return {}; }
+  virtual std::string network_add(const std::string &, const std::string &, bool try_now) { (void) try_now; return "This Hatch keeps one network"; }
+  virtual std::string network_remove(const std::string &) { return "This Hatch keeps one network"; }
+  virtual std::string network_home(const std::string &) { return "This Hatch keeps one network"; }
+  virtual std::string joining() { return ""; }
+  virtual bool join_wrong() { return false; }
+  // The network the Hatch has joined is one it keeps and not its home (access.h).
+  virtual bool away() { return false; }
   // A page password someone chose is there; and taking it off again (only where the build lets the page go without).
   virtual bool has_browser_password() { return false; }
   virtual bool clear_browser_password() { return false; }
@@ -321,7 +339,7 @@ struct Request {
   bool setup{false};
   UploadStep upload{UploadStep::NONE};
   uint64_t upload_bytes{0};  // BEGIN: how long the file is said to be
-  bool window{false};        // over the Hatch's own network: the bottom button's window is open (access.h)
+  bool window{false};        // over the Hatch's own network, or away: the bottom button's window is open (access.h)
   bool ha{false};            // from Home Assistant, over its own connection (access.h: from_home_assistant)
   bool signed_in{false};     // a page password is set and this request gave it
 };

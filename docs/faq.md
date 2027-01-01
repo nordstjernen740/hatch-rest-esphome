@@ -86,7 +86,7 @@ Open it by its IP address, `http://hatch-xxxxxx.local`, or the name your router 
 `.home`, `.internal`, `.localdomain`, `.home.arpa`).
 
 **The page says "Press the Hatch's bottom button first".**
-You are on the Hatch's own network. Press the two-arrows button twice (in travel mode: once) to allow changes for
+You are on the Hatch's own network, or the Hatch is on a Wi-Fi that is not its home. Press the two-arrows button twice (in travel mode: once) to allow changes for
 5 minutes. [More](your-hatch.md#set-up).
 
 **There is no Record button on the page.**

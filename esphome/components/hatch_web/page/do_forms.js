@@ -6,7 +6,7 @@ async function saveFirstSetup(ev) {
   ev.preventDefault();
   if (S.passwordBusy) return;
   const f = ev.target.elements, status = $("#setup-status", ev.target), first = !!S.s?.first_login;
-  const ssid = (f.pick && f.pick.value) || f.ssid.value, wifi = f.wifi.value, password = f.password ? f.password.value : "", label = f.label.value.trim();
+  const ssid = (f.pick && f.pick.value) || f.ssid.value, wifi = f.wifi.value, password = f.password ? f.password.value : "", label = f.label ? f.label.value.trim() : "";
   if (!ssid) { status.textContent = "Choose your Wi-Fi."; return; }
   if (wifi && wifi.length < 8) { status.textContent = "A Wi-Fi password has at least 8 characters."; return; }
   S.passwordBusy = true; status.textContent = "Saving…";
@@ -31,7 +31,26 @@ async function saveFirstSetup(ev) {
   }
   if (error) { S.passwordBusy = false; status.textContent = error; return; }
   S.setupDone = ssid;
+  // One more network: the Hatch tries it without a restart, so this page can still hear that it did not work.
+  if (S.s?.nets) { S.tryNet = ssid; S.passwordBusy = false; }
   render();
+}
+// Another network, from Settings. At home and on a network it is on, it is kept for when it is needed; over the
+// Hatch's own Wi-Fi it is tried at once.
+async function saveNetwork(ev) {
+  if (ev.target.id !== "add-net-form") return;
+  ev.preventDefault();
+  const f = ev.target.elements, ssid = f.ssid.value, status = $("#net-status", ev.target);
+  status.textContent = "Saving…";
+  let error = "Can't reach the Hatch";
+  try {
+    const r = await fetch("/api/do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "wifi_add", ssid, password: f.wifi.value }) });
+    const j = await r.json();
+    error = r.ok && j.ok ? "" : j.error || "The Hatch said no";
+  } catch (e) { /* said below */ }
+  if (error) { status.textContent = error; return; }
+  f.wifi.value = ""; S.addNet = false;
+  if (S.s.setup && !S.s.travel?.on) { S.setupName = hostName(); S.skipSetup = false; S.setupDone = S.tryNet = ssid; render(); } else { say("Saved"); poll(); }
 }
 async function saveBrowserPassword(ev) {
   if (ev.target.id !== "browser-password-form") return;

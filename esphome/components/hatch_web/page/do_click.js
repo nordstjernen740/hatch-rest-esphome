@@ -118,6 +118,9 @@ async function click(ev) {
   else if (a === "picknet") S.pickNet = v;
   else if (a === "showpw") S.showPw = !S.showPw;
   else if (a === "rescan") { if (await act("wifi_scan", {}, true)) { say("Looking…"); setTimeout(poll, 3500); } }
+  else if (a === "net-add") S.addNet = !S.addNet;
+  else if (a === "net-del") { if (await ask({ title: `Remove "${v}"?`, text: "The Hatch won't join this Wi-Fi any more.", ok: "Remove", danger: true })) { if (await act("wifi_remove", { ssid: v })) say("Removed"); } }
+  else if (a === "net-home") { if (await ask({ title: `Make "${v}" home?`, text: "The Hatch looks for it first. Updates, Start over and the page password then work only there.", ok: "Make home" })) { if (await act("wifi_home", { ssid: v })) say("Home Wi-Fi changed"); } }
   else if (a === "password-cancel") S.passwordForm = false;
   else if (a === "password-reload") location.reload();
   else if (a === "wifi-setup") {

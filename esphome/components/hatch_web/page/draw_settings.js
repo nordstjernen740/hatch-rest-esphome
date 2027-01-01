@@ -26,6 +26,19 @@ async function buttonsDo(r) {
   if (r.go != null && BUTTONS.TITLES[S.set]) S.set = r.go;
   if (r.say) say(r.say);
 }
+// The networks it keeps: which is home, which it is on, and one more. (Passwords go in and never come back.)
+function wifiNets(s) {
+  if (!s.nets) return "";
+  const said = (n) => [n.home ? "Home" : "", n.now ? "In use" : "", n.wrong ? "Check the password" : n.untried ? "Not tried yet" : ""].filter(Boolean).join(" · ") || "Saved";
+  return `<section><div class="lbl">Networks</div>${s.nets.map((n) => `<div class="line"><span class="two">${esc(n.ssid)}<small>${said(n)}</small></span>
+      ${n.home || s.away ? "" : `<button class="small" data-a="net-home" data-v="${esc(n.ssid)}">Make home</button>`}${n.home || n.now ? "" : `<button class="small" data-a="net-del" data-v="${esc(n.ssid)}">Remove</button>`}</div>`).join("")}
+      ${S.addNet ? `<form id="add-net-form" autocomplete="off" novalidate>
+        <label class="field">Wi-Fi name<input type="text" name="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <label class="field">Wi-Fi password<input type="password" name="wifi" maxlength="63" autocomplete="new-password"></label>
+        <button class="primary" type="submit">Save</button><button class="ghost" type="button" data-a="net-add">Cancel</button>
+        <p class="hint" id="net-status" role="status" data-own></p></form>`
+      : s.nets.length < s.nets_max ? `<div class="line"><span class="two">Another network<small>For a trip</small></span><button class="small" data-a="net-add">Add</button></div>` : `<p class="hint">It keeps ${s.nets_max} networks.</p>`}</section>`;
+}
 function more() {
   const s = S.s, t = s.time, c = s.local_controls, u = s.update;
   const pw = powerOf(s), power = pw ? pw.text : "Plugged in";
@@ -49,7 +62,7 @@ function more() {
   if (S.set === "wifi") return `<section><dl class="kv"><dt>Network</dt><dd>${esc(s.wifi.ssid)} (${s.wifi.rssi} dBm)</dd><dt>Address</dt><dd>${esc(s.wifi.ip)}</dd><dt>Home Assistant</dt><dd>${s.ha ? "Connected" : "Not connected"}</dd></dl>
       ${s.travel ? `<div class="line"><span class="two">Travel mode<small>Wi-Fi off</small></span>${toggle("travel", s.travel.on, "Travel mode")}</div>` : ""}
       <div class="line"><span class="two">Address on the Hatch's clock</span><button class="small" data-a="address">Show</button></div>
-      ${s.browser_password ? `<div class="line"><span class="two">Page password<small>${s.has_password ? "Sign in as hatch" : "None"}</small></span><button class="small" data-a="password-open">${s.has_password ? "Change" : "Set"}</button>${s.has_password && !s.first_login ? '<button class="small" data-a="password-clear">Remove</button>' : ""}</div>` : ""}</section>`;
+      ${s.browser_password && !s.away ? `<div class="line"><span class="two">Page password<small>${s.has_password ? "Sign in as hatch" : "None"}</small></span><button class="small" data-a="password-open">${s.has_password ? "Change" : "Set"}</button>${s.has_password && !s.first_login ? '<button class="small" data-a="password-clear">Remove</button>' : ""}</div>` : ""}</section>${wifiNets(s)}`;
   if (S.set === "about") return `<section>${health(s)}<dl class="kv"><dt>Power</dt><dd>${power}</dd>${pw && pw.more ? `<dt>Charging</dt><dd>${pw.more}</dd>` : ""}
       <dt>Running for</dt><dd>${s.up >= 86400 ? `${Math.floor(s.up / 86400)} d ` : ""}${Math.floor((s.up % 86400) / 3600)} h ${Math.floor((s.up % 3600) / 60)} min</dd><dt>Firmware</dt><dd>${esc(s.fw)}</dd>
       ${s.power.fault === undefined ? "" : `<dt>Power fault</dt><dd>${s.power.fault ? "FAULT" : "None"}</dd>`}<dt>Wi-Fi signal</dt><dd>${Math.round(s.wifi.rssi) || "n/a"} dBm</dd>
@@ -64,13 +77,13 @@ function more() {
     about: bad ? `${bad} ${bad === 1 ? "problem" : "problems"}` : power, recent: "" };
   const ICON = { clock: I.clock, lock: I.lock, sound: I.vol, updates: I.get, about: I.info, recent: I.list };
   return `<div class="title"><h2>Settings</h2></div>
-    ${s.setup ? `<section><label class="field">Home Wi-Fi name<input type="text" id="setup-ssid" maxlength="32" autocomplete="off"></label>
+    ${s.setup && !s.nets ? `<section><label class="field">Home Wi-Fi name<input type="text" id="setup-ssid" maxlength="32" autocomplete="off"></label>
       <label class="field">Home Wi-Fi password<input type="password" id="setup-password" maxlength="63" autocomplete="new-password"></label>
       <button class="primary" data-a="wifi-setup">Join home Wi-Fi</button></section>` : ""}
     <section class="navs"><label class="navrow name"><span class="ni">${I.pencil}</span><span>Name</span><input class="bare" type="text" ${labelMax()} data-k="label" value="${esc(s.label)}" placeholder="${esc(s.name)}" aria-label="This Hatch's name"></label>
       ${Object.keys(SETS).filter((k) => k !== "wifi" && (k !== "updates" || u)).map((k) => `<button class="navrow${k === "about" && bad ? " bad" : ""}" data-a="set" data-v="${k}"><span class="ni">${ICON[k]}</span><span class="two">${SETS[k]}${now[k] ? `<small>${esc(now[k])}</small>` : ""}</span>${I.go}</button>`).join("")}</section>
     <section><div class="line"><span class="two">Restart the Hatch</span><button class="small" data-a="restart">Restart</button></div>
-      ${s.browser_password && !s.first_login && !s.ha ? '<div class="line"><span class="two">Start over<small>Forget everything and set up again</small></span><button class="small" data-a="startover">Start over</button></div>' : ""}</section>
+      ${s.browser_password && !s.first_login && !s.ha && !s.away ? '<div class="line"><span class="two">Start over<small>Forget everything and set up again</small></span><button class="small" data-a="startover">Start over</button></div>' : ""}</section>
     <section class="navs"><button class="navrow" data-a="set" data-v="wifi"><span class="ni">${I.wifi}</span><span class="two">Wi-Fi<small>${esc(s.travel && s.travel.on ? "Travel mode" : s.wifi.ssid)}</small></span>${I.go}</button></section>`;
 }
 const minuteText = (minute) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;

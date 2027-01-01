@@ -7,19 +7,19 @@ Reply Api::handle(const Request &req) {
   if (req.ha) {
     // The same requests and the same answers as the page's; only who is asking differs.
     const HomeAssistant scope(ha_);
-    if (req.post && req.path == "/api/do") return do_(req.body, access::from_home_assistant(dev_.has_wifi()));
+    if (req.post && req.path == "/api/do") return do_(req.body, access::from_home_assistant(dev_.has_wifi(), dev_.away()));
     if (!req.post && req.path == "/api/items") return items_();
     if (!req.post && req.path == "/api/stock") return stock_();
     return fail("Not found", 404);
   }
   const bool first_login = dev_.first_login_required();
   if (first_login && !req.setup) return fail("Open the Hatch setup network to set the browser password", 403);
-  const access::Where where{first_login, req.setup, dev_.has_wifi(), req.window, req.signed_in};
+  const access::Where where{first_login, req.setup, dev_.has_wifi(), req.window, req.signed_in, false, !req.setup && dev_.away()};
   if (!req.post && req.path == "/api/state") return state_(where);
   if (req.post && req.path == "/api/do") return do_(req.body, where);
   if (first_login) return fail("Set your browser password first", 403);
-  // A recording is never taken over the Hatch's own network from a Hatch that has a home Wi-Fi; what is kept on
-  // the Hatch is read there only inside the button's window.
+  // A recording is never taken over the Hatch's own network from a Hatch that has a home Wi-Fi, nor away from home;
+  // what is kept on the Hatch is read there only inside the button's window (away, also after the page's sign-in).
   const bool upload = req.post && req.path == "/api/upload";
   const bool read = !req.post && (req.path == "/api/about" || req.path == "/api/items" || req.path == "/api/recent" || req.path == "/api/library" || req.path == "/api/stock");
   if (!upload && !read) return fail("Not found", 404);
@@ -149,6 +149,9 @@ const Api::Op *Api::find_op_(const std::string &name) {
       {"wifi_scan", AP_ONLY, &Api::op_wifi_scan_, "Join the Hatch's own Wi-Fi to look for networks"},
       {"browser_password_clear", OWNER, &Api::op_browser_password_clear_, nullptr},
       {"wifi_setup", AP_ONLY, &Api::op_wifi_setup_, "Join the Hatch's own Wi-Fi to change its network"},
+      {"wifi_add", 0, &Api::op_wifi_add_, nullptr},
+      {"wifi_remove", 0, &Api::op_wifi_remove_, nullptr},
+      {"wifi_home", NOT_AWAY, &Api::op_wifi_home_, nullptr},
       {"light", 0, &Api::op_light_, nullptr},
       {"sound", 0, &Api::op_sound_, nullptr},
       {"stop", 0, &Api::op_stop_, nullptr},
